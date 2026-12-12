@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weihnachtsmarkt Lemgo – Exact OSM Street Coverage Map</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #f8fafc;
+    }
+
+    #map {
+      width: 100%;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    /* Exact Street Midpoint Checkmark Pin */
+    .exact-tick-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .exact-tick {
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(21, 128, 61, 0.55), 0 0 0 2px rgba(22, 163, 74, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .exact-tick:hover,
+    .exact-tick.highlighted {
+      transform: scale(1.32);
+      background: linear-gradient(135deg, #22c55e 0%, #166534 100%);
+      box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.35), 0 6px 16px rgba(0, 0, 0, 0.32);
+    }
+
+    /* Café San Remo Hub Marker */
+    .san-remo-pin {
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.55), 0 0 0 4px rgba(245, 158, 11, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    /* Midpoint Axis Intersection Beacon */
+    .midpoint-beacon {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #0f172a;
+      border: 2.5px solid #f59e0b;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.35);
+    }
+
+    /* Uncovered Street Marker */
+    .uncovered-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      background: #ef4444;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
+    }
+
+    /* Quadrant Floating Badges */
+    .quadrant-badge {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(6px);
+      color: #f8fafc;
+      border: 1.5px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
+      pointer-events: none;
+    }
+
+    /* Custom Scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+
+    /* Leaflet Popup Polish */
+    .leaflet-popup-content-wrapper {
+      border-radius: 14px !important;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22) !important;
+      padding: 2px !important;
+    }
+    .leaflet-popup-content {
+      margin: 12px 14px !important;
+    }
+  </style>
+</head>
+<body class="relative w-full h-screen overflow-hidden select-none">
+
+  <!-- Full-Screen Leaflet Map -->
+  <div id="map"></div>
+
+  <!-- Top-Right Controls: Tile Switcher + Axis Toggle + Sync/Retry -->
+  <div class="fixed top-3 right-14 z-[1000] flex flex-wrap items-center justify-end gap-1.5">
+    <button
+      type="button"
+      onclick="retryOverpassSnap()"
+      class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-800 shadow-lg border border-slate-200 hover:bg-slate-100 transition"
+      title="Re-query Overpass API for exact road geometries"
+    >
+      ↻ Snap Roads
+    </button>
+
+    <button
+      id="toggleAxesBtn"
+      type="button"
+      onclick="toggleAxes()"
+      class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500 text-slate-950 shadow-lg border border-amber-300 hover:bg-amber-400 transition"
+      title="Show/Hide Mittelstraße × Haferstraße–Kramerstraße dividing axes"
+    >
+      ✚ Axes: ON
+    </button>
+
+    <div class="flex items-center bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-lg border border-slate-200/90">
+      <button
+        id="tileVoyagerBtn"
+        type="button"
+        onclick="setBaseLayer('voyager')"
+        class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm transition"
+      >
+        Google-Style Light
+      </button>
+      <button
+        id="tileOsmBtn"
+        type="button"
+        onclick="setBaseLayer('osm')"
+        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition"
+      >
+        OpenStreetMap
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Sidebar Toggle Button -->
+  <button
+    id="mobileToggleBtn"
+    type="button"
+    onclick="toggleSidebar()"
+    class="md:hidden fixed top-3 left-3 z-[1001] flex items-center gap-2 bg-slate-900/95 text-white px-3.5 py-2.5 rounded-xl shadow-lg border border-slate-700 text-xs font-semibold active:scale-95 transition"
+  >
+    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+    <span id="mobileKpiLabel">Streets (77 / 202)</span>
+  </button>
+
+  <!-- Floating Left Dashboard & Street Explorer Panel -->
+  <aside
+    id="sidebarPanel"
+    class="fixed top-3 left-3 bottom-3 z-[1000] w-[calc(100vw-1.5rem)] max-w-[405px] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden transition-transform duration-300 ease-out"
+  >
+    <!-- Header & Live Overpass Matching Progress -->
+    <div class="px-4 pt-3.5 pb-3 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white shrink-0">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+            <span id="livePulseDot" class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+            <span id="overpassBannerText">Loading Real OSM Road Geometries...</span>
+          </div>
+          <h1 class="text-base font-extrabold tracking-tight mt-0.5 leading-snug">
+            Exact Road Coverage Map — Lemgo
+          </h1>
+          <p id="datasetSourceBadge" class="text-[11px] text-slate-300 mt-0.5">
+            Source: Built-in CSV Snapshot (202 streets)
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="toggleSidebar()"
+          class="md:hidden p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
+          title="Collapse Panel"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Dynamic KPI Metric Strip -->
+      <div class="mt-2.5 bg-white/10 rounded-xl p-2.5 border border-white/10">
+        <div class="grid grid-cols-3 gap-2 text-center pb-2 border-b border-white/10">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">Total</div>
+            <div id="kpiTotal" class="text-base font-extrabold text-white">202</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-emerald-300 font-semibold">Covered</div>
+            <div id="kpiCovered" class="text-base font-extrabold text-emerald-300">77</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-rose-300 font-semibold">Remaining</div>
+            <div id="kpiUncovered" class="text-base font-extrabold text-rose-300">125</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] mt-2">
+          <span id="osmMatchCounter" class="text-slate-300 font-medium">Snapping roads to OpenStreetMap...</span>
+          <span id="kpiPercent" class="font-extrabold text-emerald-300">38.1%</span>
+        </div>
+        <div class="w-full h-2 bg-slate-700/90 rounded-full overflow-hidden mt-1.5">
+          <div id="kpiBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full transition-all duration-300" style="width: 38.1%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Live Google Sheets Sync & CSV Import Panel -->
+    <div id="csvSyncPanel" class="px-3.5 py-2 bg-emerald-950/5 border-b border-slate-200/90 shrink-0">
+      <div class="flex items-center justify-between">
+        <button
+          type="button"
+          onclick="toggleSyncDrawer()"
+          class="text-[11px] font-extrabold text-slate-800 hover:text-emerald-700 flex items-center gap-1.5 transition"
+        >
+          <span>☁️ Google Sheets Live Sync & CSV Import</span>
+          <span id="syncDrawerArrow" class="text-[10px] text-slate-500">▾</span>
+        </button>
+        <div class="flex items-center gap-2">
+          <span id="syncStatusMsg" class="text-[10px] font-semibold text-emerald-700">202 rows loaded</span>
+          <button
+            type="button"
+            onclick="resetToDefaultCsv()"
+            class="text-[10px] font-bold text-slate-500 hover:text-slate-800 underline"
+            title="Restore built-in 202-street CSV snapshot"
+          >
+            Reset CSV
+          </button>
+        </div>
+      </div>
+
+      <div id="syncDrawerBody" class="mt-2 space-y-2">
+        <!-- Google Sheets Published CSV URL Input -->
+        <div class="flex gap-1.5">
+          <input
+            id="sheetCsvUrlInput"
+            type="url"
+            placeholder="Paste published Google Sheet CSV URL (.../pub?output=csv)"
+            class="flex-1 px-2.5 py-1.5 text-[11px] bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800"
+          />
+          <button
+            type="button"
+            onclick="syncFromGoogleSheetUrl(false)"
+            class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm transition shrink-0"
+          >
+            Sync Sheet
+          </button>
+        </div>
+
+        <!-- Auto-Sync Toggle + Local CSV File Upload + Paste CSV -->
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <label class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-600 cursor-pointer">
+            <input
+              id="autoSyncCheckbox"
+              type="checkbox"
+              onchange="toggleAutoSyncSetting(this.checked)"
+              class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+            />
+            <span>Auto-sync live CSV (30s)</span>
+          </label>
+
+          <div class="flex items-center gap-1.5">
+            <label class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-bold cursor-pointer transition">
+              📂 Upload .CSV
+              <input
+                id="csvFileInput"
+                type="file"
+                accept=".csv,text/csv"
+                onchange="handleCsvFileUpload(event)"
+                class="hidden"
+              />
+            </label>
+            <button
+              type="button"
+              onclick="togglePasteCsvBox()"
+              class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-bold transition"
+            >
+              📋 Paste CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Optional Raw CSV Paste Area -->
+        <div id="pasteCsvBox" class="hidden space-y-1.5 pt-1">
+          <textarea
+            id="rawCsvTextarea"
+            rows="3"
+            placeholder="Paste CSV rows here (e.g. Kernstadt / Altstadt,Breite Straße,Covered or Breite Straße,Covered)..."
+            class="w-full p-2 text-[10px] font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800"
+          ></textarea>
+          <button
+            type="button"
+            onclick="applyPastedCsv()"
+            class="w-full py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold transition"
+          >
+            Apply Pasted CSV Data
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quadrant Filter Cards + Quick Zone Zooms + Status Toggle -->
+    <div class="px-3.5 pt-2.5 pb-2 bg-slate-50 border-b border-slate-200/80 shrink-0">
+      <!-- Dynamic Quadrant Breakdown Cards -->
+      <div class="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          data-q="Q1"
+          onclick="setQuadrantFilter('Q1')"
+          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left"
+        >
+          <div>
+            <div class="text-[10px] font-bold text-slate-500 uppercase">Q1 · North-West</div>
+            <div id="q1CountText" class="text-xs font-extrabold text-slate-800">26 <span class="font-normal text-slate-400">covered</span></div>
+          </div>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200">NW</span>
+        </button>
+
+        <button
+          type="button"
+          data-q="Q2"
+          onclick="setQuadrantFilter('Q2')"
+          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left"
+        >
+          <div>
+            <div class="text-[10px] font-bold text-slate-500 uppercase">Q2 · North-East</div>
+            <div id="q2CountText" class="text-xs font-extrabold text-slate-800">18 <span class="font-normal text-slate-400">covered</span></div>
+          </div>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">NE</span>
+        </button>
+
+        <button
+          type="button"
+          data-q="Q3"
+          onclick="setQuadrantFilter('Q3')"
+          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left"
+        >
+          <div>
+            <div class="text-[10px] font-bold text-slate-500 uppercase">Q3 · South-West</div>
+            <div id="q3CountText" class="text-xs font-extrabold text-slate-800">13 <span class="font-normal text-slate-400">covered</span></div>
+          </div>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">SW</span>
+        </button>
+
+        <button
+          type="button"
+          data-q="Q4"
+          onclick="setQuadrantFilter('Q4')"
+          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left"
+        >
+          <div>
+            <div class="text-[10px] font-bold text-slate-500 uppercase">Q4 · South-East</div>
+            <div id="q4CountText" class="text-xs font-extrabold text-slate-800">20 <span class="font-normal text-slate-400">covered</span></div>
+          </div>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">SE</span>
+        </button>
+      </div>
+
+      <!-- Quadrant Filter Tabs + Status Filter Toggle (Covered / Not Covered / Both) -->
+      <div class="flex flex-wrap items-center gap-1 mt-2">
+        <button type="button" data-qtab="ALL" onclick="setQuadrantFilter('ALL')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-600 text-white shadow-sm">
+          All
+        </button>
+        <button type="button" data-qtab="Q1" onclick="setQuadrantFilter('Q1')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
+          Q1 NW
+        </button>
+        <button type="button" data-qtab="Q2" onclick="setQuadrantFilter('Q2')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
+          Q2 NE
+        </button>
+        <button type="button" data-qtab="Q3" onclick="setQuadrantFilter('Q3')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
+          Q3 SW
+        </button>
+        <button type="button" data-qtab="Q4" onclick="setQuadrantFilter('Q4')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
+          Q4 SE
+        </button>
+
+        <select
+          id="statusFilterSelect"
+          onchange="setStatusMode(this.value)"
+          class="ml-auto px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          title="Filter map & list by coverage status"
+        >
+          <option value="COVERED">Covered Only</option>
+          <option value="BOTH">Both (Covered + Not)</option>
+          <option value="UNCOVERED">Not Covered Only</option>
+        </select>
+      </div>
+
+      <!-- Quick Zone Zoom Presets -->
+      <div class="mt-2">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+          Quick Zone Zooms
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <button type="button" onclick="zoomPreset('full')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-semibold transition">
+            🗺️ Full Lemgo
+          </button>
+          <button type="button" onclick="zoomPreset('altstadt')" class="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-semibold transition">
+            ☕ Altstadt / San Remo
+          </button>
+          <button type="button" onclick="zoomPreset('west')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
+            🌸 Lemgo-West
+          </button>
+          <button type="button" onclick="zoomPreset('spiegelberg')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
+            🌲 Spiegelberg
+          </button>
+          <button type="button" onclick="zoomPreset('laubke')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
+            🏘️ Laubke Loop
+          </button>
+        </div>
+      </div>
+
+      <!-- Street Search Bar -->
+      <div class="mt-2 relative">
+        <input
+          id="streetSearchInput"
+          type="text"
+          placeholder="Search 77 covered streets..."
+          oninput="handleSearch(this.value)"
+          class="w-full pl-7 pr-7 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-slate-800"
+        />
+        <span class="absolute left-2.5 top-1.5 text-slate-400 text-xs">🔍</span>
+        <button
+          id="clearSearchBtn"
+          type="button"
+          onclick="clearSearch()"
+          class="hidden absolute right-2 top-1.5 text-slate-400 hover:text-slate-700 text-xs font-bold"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- List Header -->
+    <div class="px-3.5 py-1.5 bg-slate-100/90 border-b border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500 font-medium shrink-0">
+      <span id="visibleCountLabel">Showing 77 covered streets</span>
+      <span id="apiSourceLabel" class="text-[10px] text-slate-500 font-semibold">Overpass OSM</span>
+    </div>
+
+    <!-- Scrollable Covered Streets List -->
+    <div id="streetListContainer" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-1 bg-white">
+      <!-- Populated dynamically -->
+    </div>
+  </aside>
+
+  <!-- Floating Bottom-Right Legend -->
+  <div class="hidden sm:flex fixed bottom-4 right-4 z-[999] bg-slate-900/92 backdrop-blur-md text-white px-3.5 py-2 rounded-xl shadow-xl border border-slate-700/80 items-center gap-3.5 text-[11px] font-medium">
+    <div class="flex items-center gap-1.5">
+      <span class="w-4 h-1.5 rounded-full bg-green-500 inline-block"></span>
+      <span>Covered Road + Tick</span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <span class="w-4 h-0.5 border-t-2 border-dashed border-rose-400 inline-block"></span>
+      <span>Not Covered Road</span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <span class="w-3.5 h-3.5 rounded-full bg-amber-500 border border-white inline-flex items-center justify-center text-[8px] font-bold">☕</span>
+      <span>Café San Remo</span>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    // =========================================================================
+    // 0. EMBEDDED DEFAULT CSV SNAPSHOT (ALL 202 STREETS: 77 COVERED, 125 NOT COVERED)
+    // =========================================================================
+    const EMBEDDED_DEFAULT_CSV = `Area / District (Stadtteil),Street Name,Status
+QUADRANT 1 — NORTH-WEST,,
+Kernstadt / Altstadt,Slaverstraße,Covered
+Kernstadt / Altstadt,Diebesgasse,Covered
+Kernstadt / Altstadt,Primkerstraße,Covered
+Kernstadt / Altstadt,Brüderstraße,Covered
+Kernstadt / Altstadt,Lederstraße,Covered
+Kernstadt / Altstadt,Haferstraße,Covered
+Kernstadt / Altstadt,Rampendal,Covered
+Kernstadt / Altstadt,Klingenberg,Covered
+Kernstadt / Altstadt,Leggestraße,Covered
+Kernstadt / Altstadt,Slavertorwall,Not Covered
+Kernstadt / Altstadt,Klosterkamp,Not Covered
+Kernstadt / Altstadt,Klosterstraße,Not Covered
+Kernstadt / Altstadt,Kirchenstraße,Not Covered
+Kernstadt / Altstadt,Bäckerstraße,Not Covered
+Kernstadt / Altstadt,Fleischerstraße,Not Covered
+Kernstadt / Altstadt,Neustadt,Not Covered
+Kernstadt / Altstadt,Langenbrücker Tor,Not Covered
+Lemgo-West,Herforder Straße,Not Covered
+Lemgo-West,Bielefelder Straße,Not Covered
+Lemgo-West,Bismarckstraße,Not Covered
+Lemgo-West,Richard-Wagner-Straße,Not Covered
+Lemgo-West,Hyazinthenstraße,Covered
+Lemgo-West,Fliederweg,Covered
+Lemgo-West,Nelkenweg,Covered
+Lemgo-West,Primelweg,Covered
+Lemgo-West,Twelenkämpe,Covered
+Lemgo-West,Kornblumenweg,Covered
+Lemgo-West,Tulpenweg,Covered
+Lemgo-West,Narzissenweg,Covered
+Lemgo-West,Asternweg,Covered
+Lemgo-West / Nord,Karl-Meier-Straße,Covered
+Lemgo-West / Nord,Jordanweg,Covered
+Lemgo-West / Nord,Kroßmannstraße,Covered
+Lemgo-West / Nord,Zeißstraße,Covered
+Lemgo-West / Nord,Wilhelm-Tegeler-Straße,Covered
+Lemgo-West / Nord,Henckelstraße,Covered
+Lemgo-West / Nord,Menkestraße,Covered
+Lemgo-West / Nord,Bandelstraße,Covered
+Lemgo-West,Goethestraße,Not Covered
+Lemgo-West,Schillerstraße,Not Covered
+Lemgo-West,Uhlandstraße,Not Covered
+Lemgo-West,Mörikeweg,Not Covered
+Lemgo-West,Hölderlinstraße,Not Covered
+Lemgo-West,Rilkeweg,Not Covered
+Lemgo-West,Stormstraße,Not Covered
+Lemgo-West,Fontanestraße,Not Covered
+Lemgo-West,Hebbelstraße,Not Covered
+Lemgo-West,Kleiststraße,Not Covered
+Lemgo-West,Grillparzerweg,Not Covered
+Lemgo-Nord,Kluskampstraße,Not Covered
+Lemgo-Nord,Westerfeldstraße,Not Covered
+Lemgo-Nord,Am Friedhof,Not Covered
+Lemgo-Nord,Pagenhelle,Not Covered
+Lemgo-Nord,Triebweg,Not Covered
+Lemgo-Nord,Gartenstraße,Not Covered
+Lemgo-Nord,Mühlenweg,Not Covered
+Lemgo-Nord,Schulstraße,Not Covered
+Lemgo-Nord,Bahnhofstraße,Not Covered
+Lemgo-Nord,Wiesenstraße,Not Covered
+Lemgo-Nord,Feldstraße,Not Covered
+Lemgo-Nord,Waldstraße,Not Covered
+Lemgo-Nord,Bergstraße,Not Covered
+Lemgo-Nord,Weserstraße,Not Covered
+Lemgo-Nord,Lipper Weg,Not Covered
+Lemgo-Nord,Hermannstraße,Not Covered
+QUADRANT 2 — NORTH-EAST,,
+Kernstadt / Altstadt,Breite Straße,Covered
+Kernstadt / Altstadt,Mittelstraße,Covered
+Kernstadt / Altstadt,Marktplatz,Covered
+Kernstadt / Altstadt,Rosenstraße,Covered
+Kernstadt / Altstadt,Echternstraße,Not Covered
+Kernstadt / Altstadt,Pastorenstraße,Not Covered
+Kernstadt / Altstadt,Ostertorwall,Not Covered
+Kernstadt / Altstadt,Kastanianwall,Not Covered
+Kernstadt / Altstadt,Schülerstraße,Not Covered
+Kernstadt / Altstadt,Kirchhofstraße,Not Covered
+Kernstadt / Altstadt,St.-Nicolai-Kirchhof,Not Covered
+Kernstadt / Altstadt,Waagestraße,Not Covered
+Kernstadt / Altstadt,Alte Torstraße,Not Covered
+Kernstadt / Altstadt,Am Wall,Not Covered
+Kernstadt / Altstadt,Bruchstraße,Not Covered
+Kernstadt / Altstadt,Grabenstraße,Not Covered
+Kernstadt / Nord,Leopoldstraße,Not Covered
+Kernstadt / Nord,Nordtorwall,Not Covered
+Kernstadt / Nord,Kleine Brüderstraße,Not Covered
+Kernstadt / Nord,Lindenstraße,Not Covered
+Kernstadt / Nord,Parkstraße,Not Covered
+Kernstadt / Nord,Brückenstraße,Not Covered
+Kernstadt / Nord,Flurweg,Not Covered
+Kernstadt / Nord,Wiesengrund,Not Covered
+Kernstadt / Nord,Am Hang,Not Covered
+Kernstadt / Nord,Buchenweg,Not Covered
+Kernstadt / Nord,Eichenweg,Not Covered
+Kernstadt / Nord,Tannenweg,Not Covered
+Kernstadt / Nord,Birkenweg,Not Covered
+Lemgo-Nord / Entrup,Entruper Weg,Not Covered
+Lemgo-Nord / Entrup,Entruper Straße,Not Covered
+Lemgo-Nord / Entrup,Allee,Not Covered
+Lemgo-Nord / Entrup,Am Sportplatz,Not Covered
+Lemgo-Ost,Rintelner Straße,Not Covered
+Lemgo-Ost,Pahnsiek,Not Covered
+Lemgo-Ost,Biesterbergweg,Not Covered
+Lemgo-Ost,Am Biesterberg,Not Covered
+Lemgo-Ost,Hülsweg,Not Covered
+Lemgo-Ost,Kattenbrook,Not Covered
+Lemgo-Ost,Lehmkuhle,Not Covered
+Spiegelberg / Wald-Rand,Spiegelberg,Covered
+Spiegelberg / Wald-Rand,Am Waldrand,Covered
+Spiegelberg / Wald-Rand,Berglust,Covered
+Spiegelberg / Wald-Rand,Flörkenkamp,Covered
+Spiegelberg / Wald-Rand,Am Kolk,Covered
+Spiegelberg / Wald-Rand,Hennak-Hanke-Straße,Covered
+Spiegelberg / Wald-Rand,Korl-Biegemann-Straße,Covered
+Spiegelberg / Wald-Rand,Kleiner Spiegelberg,Covered
+Spiegelberg / Wald-Rand,Hinterm Busch,Covered
+Spiegelberg / Wald-Rand,Dohmstraße,Covered
+Spiegelberg / Wald-Rand,Raabeweg,Covered
+Spiegelberg / Wald-Rand,Buschweg,Covered
+Spiegelberg / Wald-Rand,Herderweg,Covered
+Spiegelberg / Wald-Rand,Eichendorffstraße,Covered
+QUADRANT 3 — SOUTH-WEST,,
+Kernstadt / Altstadt,Kramerstraße,Covered
+Kernstadt / Altstadt,Heutorstraße,Covered
+Kernstadt / Altstadt,Paulinenstraße,Covered
+Kernstadt / Altstadt,Orpingstraße,Covered
+Kernstadt / Altstadt,Hinter dem Kloster,Covered
+Kernstadt / Altstadt,Regenstorstraße,Not Covered
+Kernstadt / Altstadt,Lindenwall,Not Covered
+Kernstadt / Altstadt,Engelbert-Kämpfer-Straße,Not Covered
+Kernstadt / Altstadt,Klosterwall,Not Covered
+Kernstadt / Altstadt,Süderwall,Not Covered
+Kernstadt / Altstadt,Mauerstraße,Not Covered
+Kernstadt / Altstadt,Beguinenwall,Not Covered
+Kernstadt / Altstadt,Kleine Wallstraße,Not Covered
+Kernstadt / Altstadt,Brüderkirchhof,Not Covered
+Kernstadt / Altstadt,Pfarrstraße,Not Covered
+Kernstadt / Altstadt,Schulwall,Not Covered
+Lemgo-West,Lessingweg,Covered
+Lemgo-West,Dewitzstraße,Covered
+Lemgo-West,Heidestraße,Not Covered
+Lemgo-West,Westertor,Not Covered
+Lemgo-West,Amtsstraße,Not Covered
+Lemgo-West,Krumme Gasse,Not Covered
+Lemgo-West,Engere Gasse,Not Covered
+Lemgo-West,Lange Straße,Not Covered
+Lemgo-West,Kurze Straße,Not Covered
+Lemgo-West,Querstraße,Not Covered
+Lemgo-West,Mittelweg,Not Covered
+Lemgo-West,Südstraße,Not Covered
+Lemgo-West,Oststraße,Not Covered
+Lemgo-West,Weststraße,Not Covered
+Lemgo-Laubke,Molinder Grasweg,Covered
+Lemgo-Laubke,Finkenweg,Covered
+Lemgo-Laubke,Meisenweg,Covered
+Lemgo-Laubke,Amselweg,Covered
+Lemgo-Laubke,Trophagener Weg,Covered
+Lemgo-Laubke,Buttegasse,Covered
+Lemgo-Laubke,Laubker Weg,Not Covered
+Lemgo-Laubke,Albert-Einstein-Straße,Not Covered
+Lemgo-Laubke,Max-Planck-Straße,Not Covered
+Lemgo-Laubke,Otto-Hahn-Straße,Not Covered
+Lemgo-Laubke,Konrad-Zuse-Straße,Not Covered
+Lemgo-Laubke,Heinrich-Hertz-Straße,Not Covered
+Lemgo-Laubke,Werner-von-Siemens-Straße,Not Covered
+Lemgo-Laubke,Robert-Bosch-Straße,Not Covered
+Lemgo-Laubke,Carl-Benz-Straße,Not Covered
+Lemgo-Laubke,Rudolf-Diesel-Straße,Not Covered
+Lemgo-Laubke,Johannes-Kepler-Straße,Not Covered
+Lemgo-Laubke,Galileiweg,Not Covered
+Lemgo-Laubke,Kopernikusweg,Not Covered
+Lemgo-Laubke,Newtonweg,Not Covered
+Lemgo-Laubke,Faradayweg,Not Covered
+Lemgo-Laubke,Ampèreweg,Not Covered
+QUADRANT 4 — SOUTH-EAST,,
+Kernstadt / Altstadt,Papenstraße,Covered
+Kernstadt / Altstadt,Buttergasse,Covered
+Kernstadt / Altstadt,Heustraße,Covered
+Kernstadt / Altstadt,Freier Hof,Covered
+Kernstadt / Altstadt,Hinter dem Heiligen Geist,Covered
+Kernstadt / Altstadt,Neue Straße,Covered
+Kernstadt / Altstadt,Schuhstraße,Covered
+Kernstadt / Altstadt,Stiftstraße,Covered
+Kernstadt / Altstadt,Beguinenstraße,Covered
+Kernstadt / Altstadt,Veilchental,Covered
+Kernstadt / Altstadt,Walterstraße,Covered
+Kernstadt / Altstadt,Helle,Covered
+Kernstadt / Altstadt,Mühlenstraße,Covered
+Kernstadt / Altstadt,Reinertstraße,Covered
+Kernstadt / Altstadt,Niedernstraße,Covered
+Kernstadt / Altstadt,Kohlstraße,Covered
+Kernstadt / Altstadt,Hüttenstraße,Covered
+Kernstadt / Altstadt,Rembken,Covered
+Kernstadt / Süd-Ost,Steinweg,Covered
+Kernstadt / Ost,Rotdornwall,Covered
+Kernstadt / Süd-Ost,Detmolder Straße,Not Covered
+Kernstadt / Süd-Ost,Auenweg,Not Covered
+Kernstadt / Süd-Ost,Begaweg,Not Covered
+Kernstadt / Süd-Ost,Wiesenweg,Not Covered
+Kernstadt / Süd-Ost,Schützenstraße,Not Covered
+Kernstadt / Süd-Ost,Friedrichstraße,Not Covered
+Kernstadt / Süd-Ost,Luisenstraße,Not Covered
+Kernstadt / Süd-Ost,Augustastraße,Not Covered
+Kernstadt / Süd-Ost,Viktoriastraße,Not Covered
+Kernstadt / Süd-Ost,Moltkestraße,Not Covered
+Kernstadt / Süd-Ost,Roonstraße,Not Covered
+Kernstadt / Süd-Ost,Yorckstraße,Not Covered
+Kernstadt / Süd-Ost,Gneisenaustraße,Not Covered
+Kernstadt / Süd-Ost,Scharnhorststraße,Not Covered
+Kernstadt / Süd-Ost,Blücherstraße,Not Covered
+Kernstadt / Süd-Ost,Ziethenstraße,Not Covered
+Kernstadt / Süd-Ost,Seydlitzstraße,Not Covered
+Kernstadt / Süd-Ost,Arndtstraße,Not Covered
+Kernstadt / Süd-Ost,Jahnstraße,Not Covered
+Kernstadt / Süd-Ost,Turnstraße,Not Covered
+Kernstadt / Süd-Ost,Sportplatzweg,Not Covered
+Kernstadt / Süd-Ost,Stadionweg,Not Covered
+Kernstadt / Süd-Ost,Hallenbadweg,Not Covered
+Kernstadt / Süd-Ost,Schulzentrum,Not Covered
+Campus-Nähe,Campusallee,Not Covered
+Campus-Nähe,Lüttfeld,Not Covered
+Campus-Nähe,Liebigstraße,Not Covered
+Campus-Nähe,Forschungsstraße,Not Covered
+Campus-Nähe,Technikumstraße,Not Covered
+Campus-Nähe,Innovationspark,Not Covered
+Campus-Nähe,Hochschulstraße,Not Covered
+Campus-Nähe,Campusring,Not Covered
+Brake / Schlosspark,Schloßstraße,Not Covered
+Brake / Schlosspark,Krumme Straße,Not Covered
+Brake / Schlosspark,Schloßplatz,Not Covered
+Brake / Schlosspark,Parkweg,Not Covered
+Brake / Schlosspark,Teichweg,Not Covered
+Brake / Schlosspark,Mühlenhof,Not Covered
+Brake / Schlosspark,Braker Straße,Not Covered
+Brake / Schlosspark,Lagesche Straße,Not Covered
+Brake / Schlosspark,Hörster Straße,Not Covered
+Brake / Schlosspark,Wahmbecker Straße,Not Covered
+Brake / Schlosspark,Kirchheider Weg,Not Covered
+Brake / Schlosspark,Hörstmarer Weg,Not Covered
+Brake / Schlosspark,Voßheider Weg,Not Covered
+Brake / Schlosspark,Reelkirchener Weg,Not Covered
+Brake / Schlosspark,Entruper Weg (Süd),Not Covered
+Brake / Schlosspark,Kastellstraße,Not Covered
+Brake / Schlosspark,Römerweg,Not Covered
+Brake / Schlosspark,Limesweg,Not Covered
+Brake / Schlosspark,Germanenweg,Not Covered
+Brake / Schlosspark,Cheruskerweg,Not Covered
+Brake / Schlosspark,Arminiusstraße,Not Covered
+Brake / Schlosspark,Varusstraße,Not Covered
+Brake / Schlosspark,Teutoburger Weg,Not Covered
+Brake / Schlosspark,Hermannsweg,Not Covered
+Brake / Schlosspark,Externsteineweg,Not Covered
+Brake / Schlosspark,Velmerstotweg,Not Covered
+Brake / Schlosspark,Köterbergweg,Not Covered
+Brake / Schlosspark,Donoperteichweg,Not Covered`;
+
+    // =========================================================================
+    // 1. LEMGO GEOGRAPHIC CONSTANTS & QUADRANT DIVIDING AXES
+    // =========================================================================
+    const LEMGO_BBOX = "51.995,8.855,52.065,8.965";
+    const MIDPOINT = {
+      lat: 52.0279,
+      lng: 8.9022
+    };
+
+    const SAN_REMO_HUB = {
+      lat: 52.02735,
+      lng: 8.90355,
+      name: "Café San Remo Lemgo",
+      address: "Breite Straße 19, 32657 Lemgo"
+    };
+
+    // Fallback Lemgo coordinates for streets so markers & fallback segments stay accurate
+    // even when Overpass is rate-limited or a street has no OSM highway way
+    const FALLBACK_COORDS = {
+      "slaverstrasse": [52.02945, 8.89940],
+      "diebesgasse": [52.02895, 8.90015],
+      "primkerstrasse": [52.02985, 8.90085],
+      "bruderstrasse": [52.02915, 8.90125],
+      "lederstrasse": [52.02860, 8.90145],
+      "haferstrasse": [52.02885, 8.90205],
+      "rampendal": [52.02765, 8.90135],
+      "klingenberg": [52.02840, 8.89890],
+      "leggestrasse": [52.02815, 8.89975],
+      "slavertorwall": [52.02975, 8.89815],
+      "herforderstrasse": [52.03150, 8.88950],
+      "bielefelderstrasse": [52.02950, 8.88420],
+      "bismarckstrasse": [52.03080, 8.89350],
+      "richardwagnerstrasse": [52.03320, 8.89180],
+      "hyazinthenstrasse": [52.03385, 8.88520],
+      "fliederweg": [52.03455, 8.88410],
+      "nelkenweg": [52.03410, 8.88285],
+      "primelweg": [52.03345, 8.88360],
+      "twelenkaempe": [52.03520, 8.88680],
+      "kornblumenweg": [52.03295, 8.88490],
+      "tulpenweg": [52.03315, 8.88635],
+      "narzissenweg": [52.03255, 8.88715],
+      "asternweg": [52.03215, 8.88575],
+      "karlmeierstrasse": [52.03490, 8.89120],
+      "jordanweg": [52.03565, 8.89240],
+      "krossmannstrasse": [52.03435, 8.89295],
+      "zeissstrasse": [52.03375, 8.89045],
+      "wilhelmtegelerstrasse": [52.03610, 8.89015],
+      "henckelstrasse": [52.03310, 8.89210],
+      "menkestrasse": [52.03245, 8.89345],
+      "bandelstrasse": [52.03190, 8.89460],
+      "kluskampstrasse": [52.03580, 8.89750],
+      "breitestrasse": [52.02885, 8.90365],
+      "mittelstrasse": [52.02798, 8.90410],
+      "marktplatz": [52.02835, 8.90315],
+      "rosenstrasse": [52.02775, 8.90615],
+      "echternstrasse": [52.02935, 8.90485],
+      "pastorenstrasse": [52.02865, 8.90565],
+      "leopoldstrasse": [52.03160, 8.90420],
+      "entruperweg": [52.03480, 8.90750],
+      "rintelnerstrasse": [52.02920, 8.91450],
+      "ostertorwall": [52.02890, 8.90820],
+      "biesterbergweg": [52.04120, 8.90550],
+      "spiegelberg": [52.03780, 8.91280],
+      "amwaldrand": [52.03940, 8.91540],
+      "berglust": [52.03860, 8.91120],
+      "floerkenkamp": [52.03715, 8.91445],
+      "amkolk": [52.03650, 8.91185],
+      "hennakhankestrasse": [52.03890, 8.91360],
+      "korlbiegemannstrasse": [52.03815, 8.91490],
+      "kleinerspiegelberg": [52.03725, 8.91065],
+      "hintermbusch": [52.03610, 8.91340],
+      "dohmstrasse": [52.03555, 8.91130],
+      "raabeweg": [52.03510, 8.91255],
+      "buschweg": [52.03585, 8.91470],
+      "herderweg": [52.03465, 8.91175],
+      "eichendorffstrasse": [52.03435, 8.91325],
+      "kramerstrasse": [52.02710, 8.90205],
+      "heutorstrasse": [52.02695, 8.89895],
+      "paulinenstrasse": [52.02565, 8.89945],
+      "orpingstrasse": [52.02525, 8.90065],
+      "hinterdemkloster": [52.02685, 8.90085],
+      "regenstorstrasse": [52.02420, 8.90120],
+      "lindenwall": [52.02510, 8.89750],
+      "engelbertkaempferstrasse": [52.02350, 8.89520],
+      "lessingweg": [52.02475, 8.89380],
+      "dewitzstrasse": [52.02585, 8.89240],
+      "molindergrasweg": [52.02210, 8.88780],
+      "finkenweg": [52.02045, 8.88725],
+      "meisenweg": [52.02115, 8.88815],
+      "amselweg": [52.02135, 8.88965],
+      "trophagenerweg": [52.02145, 8.88565],
+      "buttegasse": [52.02120, 8.88635],
+      "laubkerweg": [52.02050, 8.89300],
+      "alberteinsteinstrasse": [52.01880, 8.89550],
+      "papenstrasse": [52.02732, 8.90355],
+      "buttergasse": [52.02755, 8.90275],
+      "heustrasse": [52.02712, 8.90445],
+      "freierhof": [52.02685, 8.90655],
+      "hinterdemheiligengeist": [52.02735, 8.90685],
+      "neuestr": [52.02645, 8.90735],
+      "schuhstrasse": [52.02610, 8.90460],
+      "stiftstrasse": [52.02555, 8.90790],
+      "beguinenstrasse": [52.02745, 8.90525],
+      "veilchental": [52.02695, 8.90585],
+      "walterstrasse": [52.02655, 8.90495],
+      "helle": [52.02635, 8.90395],
+      "muehlenstrasse": [52.02615, 8.90295],
+      "reinertstrasse": [52.02675, 8.90315],
+      "niedernstrasse": [52.02680, 8.90825],
+      "steinweg": [52.02650, 8.90980],
+      "kohlstrasse": [52.02535, 8.90415],
+      "huettenstrasse": [52.02510, 8.90565],
+      "rembken": [52.02465, 8.90680],
+      "rotdornwall": [52.02695, 8.90945],
+      "detmolderstrasse": [52.02180, 8.90350],
+      "campusallee": [52.01720, 8.90580],
+      "luettfeld": [52.01550, 8.90920],
+      "liebigstrasse": [52.02350, 8.89120],
+      "schlossstrasse": [52.01280, 8.91850],
+      "krummestr": [52.01420, 8.91540]
+    };
+
+    // =========================================================================
+    // 2. FLEXIBLE CSV PARSER (TRACKER FORMAT + 2- OR 3-COLUMN CSVs)
+    // =========================================================================
+    function splitCsvLine(line) {
+      const result = [];
+      let current = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          result.push(current.trim());
+          current = "";
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function detectQuadrantFromText(text, fallbackQuad) {
+      const upper = (text || "").toUpperCase();
+      if (upper.includes("QUADRANT 1") || upper.includes("NORTH-WEST") || upper.includes("Q1")) return "Q1";
+      if (upper.includes("QUADRANT 2") || upper.includes("NORTH-EAST") || upper.includes("Q2")) return "Q2";
+      if (upper.includes("QUADRANT 3") || upper.includes("SOUTH-WEST") || upper.includes("Q3")) return "Q3";
+      if (upper.includes("QUADRANT 4") || upper.includes("SOUTH-EAST") || upper.includes("Q4")) return "Q4";
+      return fallbackQuad || "Q4";
+    }
+
+    function quadrantFullLabel(q) {
+      const map = {
+        Q1: "Quadrant 1 — North-West",
+        Q2: "Quadrant 2 — North-East",
+        Q3: "Quadrant 3 — South-West",
+        Q4: "Quadrant 4 — South-East"
+      };
+      return map[q] || "Quadrant 4 — South-East";
+    }
+
+    function normalizeStatus(rawStatus) {
+      const val = (rawStatus || "").toLowerCase().trim();
+      if (
+        val === "covered" ||
+        val === "yes" ||
+        val === "done" ||
+        val === "true" ||
+        val === "1" ||
+        val === "abgedeckt"
+      ) {
+        return "Covered";
+      }
+      return "Not Covered";
+    }
+
+    function parseTrackerCsv(csvText) {
+      const lines = csvText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
+
+      let currentQuadrant = "Q4";
+      const parsedStreets = [];
+      const seenNormalized = new Set();
+
+      for (const line of lines) {
+        const cols = splitCsvLine(line);
+        const c0 = cols[0] || "";
+        const c1 = cols[1] || "";
+        const c2 = cols[2] || "";
+
+        // Skip header row if present
+        if (
+          c0.toLowerCase().includes("area / district") ||
+          (c0.toLowerCase() === "street name" && c1.toLowerCase() === "status")
+        ) {
+          continue;
+        }
+
+        // Detect Quadrant banner rows like "QUADRANT 1 — NORTH-WEST,,"
+        const detectedBanner = detectQuadrantFromText(c0, null);
+        if (detectedBanner && !c1 && !c2) {
+          currentQuadrant = detectedBanner;
+          continue;
+        }
+
+        // Skip summary/total/metadata rows
+        if (
+          c0.toLowerCase().startsWith("total") ||
+          c0.toLowerCase().startsWith("covered") ||
+          c0.toLowerCase().startsWith("not covered") ||
+          c0.toLowerCase().startsWith("coverage") ||
+          c0.toLowerCase().startsWith("axis")
+        ) {
+          continue;
+        }
+
+        let district = "";
+        let streetName = "";
+        let statusRaw = "";
+        let rowQuad = currentQuadrant;
+
+        // Format A: 3 columns -> District, Street Name, Status
+        if (cols.length >= 3 && c1) {
+          district = c0 || "Kernstadt / Altstadt";
+          streetName = c1;
+          statusRaw = c2;
+        }
+        // Format B: 2 columns -> Street Name, Status (or District, Street Name if status missing)
+        else if (cols.length === 2 && c0 && c1) {
+          const lowerC1 = c1.toLowerCase();
+          if (
+            lowerC1 === "covered" ||
+            lowerC1 === "not covered" ||
+            lowerC1 === "uncovered" ||
+            lowerC1 === "yes" ||
+            lowerC1 === "no"
+          ) {
+            district = "Lemgo Tracker";
+            streetName = c0;
+            statusRaw = c1;
+          } else {
+            district = c0;
+            streetName = c1;
+            statusRaw = "Not Covered";
+          }
+        } else if (cols.length >= 4 && c1) {
+          district = c0 || "Kernstadt / Altstadt";
+          streetName = c1;
+          statusRaw = c2;
+          rowQuad = detectQuadrantFromText(c3, currentQuadrant);
+        }
+
+        if (!streetName) continue;
+
+        const normKey = normalizeStreetName(streetName);
+        if (!normKey || seenNormalized.has(normKey)) continue;
+        seenNormalized.add(normKey);
+
+        const status = normalizeStatus(statusRaw);
+        parsedStreets.push({
+          name: streetName,
+          district: district || "Kernstadt / Altstadt",
+          quadrant: rowQuad,
+          quadName: quadrantFullLabel(rowQuad),
+          status,
+          ways: null,
+          matchedSource: null
+        });
+      }
+
+      return parsedStreets;
+    }
+
+    // =========================================================================
+    // 3. STREET NAME NORMALIZATION & SPELLING ALIASES FOR 100% OSM MATCHING
+    // =========================================================================
+    function normalizeStreetName(str) {
+      return (str || "")
+        .toLowerCase()
+        .trim()
+        .replace(/ß/g, "ss")
+        .replace(/ä/g, "ae")
+        .replace(/ö/g, "oe")
+        .replace(/ü/g, "ue")
+        .replace(/strasse\b/g, "str")
+        .replace(/str\./g, "str")
+        .replace(/[-\s\.]/g, "");
+    }
+
+    const STREET_ALIASES = {
+      [normalizeStreetName("Buttegasse")]: [normalizeStreetName("Buttergasse")],
+      [normalizeStreetName("Hennak-Hanke-Straße")]: [
+        normalizeStreetName("Henrik-Hanke-Straße"),
+        normalizeStreetName("Hennak-Hanke-Strasse")
+      ],
+      [normalizeStreetName("Korl-Biegemann-Straße")]: [
+        normalizeStreetName("Karl-Biegemann-Straße"),
+        normalizeStreetName("Korl-Biegemann-Strasse")
+      ],
+      [normalizeStreetName("Molinder Grasweg")]: [
+        normalizeStreetName("Mölinder Grasweg")
+      ]
+    };
+
+    // =========================================================================
+    // 4. MAP STATE & INITIALIZATION
+    // =========================================================================
+    const DEFAULT_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1MXmNxCUPi9AzZVaCqFIg1x0DW7H7lN8CH8pnrVoQA4E/export?format=csv";
+    const STORAGE_URL_KEY = "lemgo_flyer_sheet_csv_url";
+    const STORAGE_AUTOSYNC_KEY = "lemgo_flyer_autosync_enabled";
+    const AUTO_SYNC_INTERVAL_MS = 30000;
+
+    let ALL_STREETS = [];
+    let lastAppliedCsvText = EMBEDDED_DEFAULT_CSV;
+    let isSyncInFlight = false;
+    let autoSyncTimerId = null;
+    let map;
+    let voyagerLayer;
+    let osmLayer;
+    let axesLayerGroup;
+    let coveredRoadsLayerGroup;
+    let coveredTicksLayerGroup;
+    let uncoveredRoadsLayerGroup;
+
+    let axesVisible = true;
+    let activeQuadrant = "ALL";
+    let statusMode = "COVERED"; // "COVERED", "BOTH", "UNCOVERED"
+    let searchQuery = "";
+    let sidebarOpen = true;
+    let syncDrawerOpen = true;
+
+    let osmWaysByNormName = new Map();
+    let osmDataLoaded = false;
+    const renderedStreetMap = new Map();
+
+    function initMap() {
+      map = L.map("map", {
+        center: [MIDPOINT.lat, MIDPOINT.lng],
+        zoom: 15,
+        zoomControl: false
+      });
+
+      L.control.zoom({ position: "topright" }).addTo(map);
+
+      voyagerLayer = L.tileLayer(
+        "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+        {
+          maxZoom: 19,
+          subdomains: "abcd",
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a> · Exact Road Geometry'
+        }
+      ).addTo(map);
+
+      osmLayer = L.tileLayer(
+        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Exact Road Geometry'
+        }
+      );
+
+      axesLayerGroup = L.layerGroup().addTo(map);
+      coveredRoadsLayerGroup = L.layerGroup().addTo(map);
+      coveredTicksLayerGroup = L.layerGroup().addTo(map);
+      uncoveredRoadsLayerGroup = L.layerGroup();
+
+      drawAxesAndSanRemoHub();
+      loadSavedSyncSettings();
+
+      // Load embedded default CSV immediately as instant fallback so streets render right away
+      ALL_STREETS = parseTrackerCsv(EMBEDDED_DEFAULT_CSV);
+      lastAppliedCsvText = EMBEDDED_DEFAULT_CSV;
+      updateKpiDashboard();
+      renderSidebarList();
+
+      const autoSync = document.getElementById("autoSyncCheckbox").checked;
+      const savedUrl = document.getElementById("sheetCsvUrlInput").value.trim();
+
+      // Sync live Google Sheet CSV immediately on load if enabled
+      if (autoSync && savedUrl) {
+        syncFromGoogleSheetUrl(true);
+      }
+
+      startAutoSyncPolling();
+
+      // Fetch real road polylines from Overpass API
+      fetchRealOsmStreets(false).then(() => {
+        zoomPreset("full");
+      });
+    }
+
+    function startAutoSyncPolling() {
+      if (autoSyncTimerId) {
+        clearInterval(autoSyncTimerId);
+      }
+      autoSyncTimerId = setInterval(() => {
+        const autoSync = document.getElementById("autoSyncCheckbox").checked;
+        if (autoSync && document.visibilityState === "visible") {
+          syncFromGoogleSheetUrl(true);
+        }
+      }, AUTO_SYNC_INTERVAL_MS);
+
+      document.addEventListener("visibilitychange", () => {
+        const autoSync = document.getElementById("autoSyncCheckbox").checked;
+        if (autoSync && document.visibilityState === "visible") {
+          syncFromGoogleSheetUrl(true);
+        }
+      });
+    }
+
+    function loadSavedSyncSettings() {
+      try {
+        const savedUrl = localStorage.getItem(STORAGE_URL_KEY) || DEFAULT_SHEET_CSV_URL;
+        const storedAutoSync = localStorage.getItem(STORAGE_AUTOSYNC_KEY);
+        const autoSync = storedAutoSync === null ? true : storedAutoSync === "true";
+        document.getElementById("sheetCsvUrlInput").value = savedUrl;
+        document.getElementById("autoSyncCheckbox").checked = autoSync;
+      } catch (e) {
+        document.getElementById("sheetCsvUrlInput").value = DEFAULT_SHEET_CSV_URL;
+        document.getElementById("autoSyncCheckbox").checked = true;
+      }
+    }
+
+    function toggleAutoSyncSetting(checked) {
+      try {
+        localStorage.setItem(STORAGE_AUTOSYNC_KEY, String(checked));
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function toggleSyncDrawer() {
+      syncDrawerOpen = !syncDrawerOpen;
+      document.getElementById("syncDrawerBody").classList.toggle("hidden", !syncDrawerOpen);
+      document.getElementById("syncDrawerArrow").textContent = syncDrawerOpen ? "▾" : "▸";
+    }
+
+    function togglePasteCsvBox() {
+      document.getElementById("pasteCsvBox").classList.toggle("hidden");
+    }
+
+    function setSyncStatus(text, isError = false) {
+      const el = document.getElementById("syncStatusMsg");
+      el.textContent = text;
+      el.className = isError
+        ? "text-[10px] font-bold text-rose-600"
+        : "text-[10px] font-semibold text-emerald-700";
+    }
+
+    // =========================================================================
+    // 5. APPLY NEW CSV DATA (GOOGLE SHEET URL, FILE UPLOAD, PASTE, OR RESET)
+    // =========================================================================
+    function applyNewCsvDataset(csvText, sourceLabel) {
+      const parsed = parseTrackerCsv(csvText);
+      if (!parsed || parsed.length === 0) {
+        setSyncStatus("No valid street rows found in CSV", true);
+        return false;
+      }
+
+      ALL_STREETS = parsed;
+      lastAppliedCsvText = csvText;
+      document.getElementById("datasetSourceBadge").textContent = `Source: ${sourceLabel} (${ALL_STREETS.length} streets)`;
+      setSyncStatus(`Synced ${ALL_STREETS.length} rows`);
+
+      if (osmDataLoaded) {
+        attachOsmGeometriesToStreets();
+      }
+
+      updateKpiDashboard();
+      renderMapLayers();
+      renderSidebarList();
+      return true;
+    }
+
+    async function syncFromGoogleSheetUrl(silent = false) {
+      if (isSyncInFlight) return;
+
+      const input = document.getElementById("sheetCsvUrlInput");
+      let url = input.value.trim();
+
+      if (!url) {
+        if (!silent) setSyncStatus("Paste a published CSV URL first", true);
+        return;
+      }
+
+      // Convert standard Google Sheets edit/view URL into export CSV URL if needed
+      const sheetIdMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (sheetIdMatch && !url.includes("output=csv") && !url.includes("/export?")) {
+        const gidMatch = url.match(/[?&]gid=(\d+)/);
+        const gidParam = gidMatch ? `&gid=${gidMatch[1]}` : "";
+        url = `https://docs.google.com/spreadsheets/d/${sheetIdMatch[1]}/export?format=csv${gidParam}`;
+        input.value = url;
+      }
+
+      try {
+        localStorage.setItem(STORAGE_URL_KEY, url);
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+
+      if (!silent) setSyncStatus("Fetching Google Sheet...");
+      isSyncInFlight = true;
+
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const csvText = await res.text();
+        const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+        if (csvText.trim() === lastAppliedCsvText.trim()) {
+          setSyncStatus(`Live synced @ ${nowTime}`);
+          return;
+        }
+
+        const ok = applyNewCsvDataset(csvText, "Live Google Sheet CSV");
+        if (ok) {
+          setSyncStatus(`Live synced @ ${nowTime}`);
+        }
+      } catch (err) {
+        setSyncStatus("Sync failed (check publish/CORS)", true);
+      } finally {
+        isSyncInFlight = false;
+      }
+    }
+
+    function handleCsvFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = e.target && e.target.result ? String(e.target.result) : "";
+        applyNewCsvDataset(text, `Uploaded CSV (${file.name})`);
+      };
+      reader.readAsText(file, "UTF-8");
+      event.target.value = "";
+    }
+
+    function applyPastedCsv() {
+      const raw = document.getElementById("rawCsvTextarea").value;
+      if (!raw.trim()) {
+        setSyncStatus("Paste CSV text first", true);
+        return;
+      }
+      applyNewCsvDataset(raw, "Pasted CSV Data");
+    }
+
+    function resetToDefaultCsv() {
+      ALL_STREETS = parseTrackerCsv(EMBEDDED_DEFAULT_CSV);
+      lastAppliedCsvText = EMBEDDED_DEFAULT_CSV;
+      document.getElementById("datasetSourceBadge").textContent = `Source: Built-in CSV Snapshot (${ALL_STREETS.length} streets)`;
+      setSyncStatus("Restored default 202-row CSV");
+      if (osmDataLoaded) {
+        attachOsmGeometriesToStreets();
+      }
+      updateKpiDashboard();
+      renderMapLayers();
+      renderSidebarList();
+    }
+
+    // =========================================================================
+    // 6. DYNAMIC KPI COUNTERS & QUADRANT STATS
+    // =========================================================================
+    function updateKpiDashboard() {
+      const total = ALL_STREETS.length;
+      const coveredList = ALL_STREETS.filter((s) => s.status === "Covered");
+      const covered = coveredList.length;
+      const uncovered = total - covered;
+      const pct = total > 0 ? ((covered / total) * 100).toFixed(1) : "0.0";
+
+      document.getElementById("kpiTotal").textContent = String(total);
+      document.getElementById("kpiCovered").textContent = String(covered);
+      document.getElementById("kpiUncovered").textContent = String(uncovered);
+      document.getElementById("kpiPercent").textContent = `${pct}%`;
+      document.getElementById("kpiBar").style.width = `${Math.min(100, parseFloat(pct))}%`;
+      document.getElementById("mobileKpiLabel").textContent = `Streets (${covered} / ${total})`;
+
+      ["Q1", "Q2", "Q3", "Q4"].forEach((q) => {
+        const qAll = ALL_STREETS.filter((s) => s.quadrant === q).length;
+        const qCov = ALL_STREETS.filter((s) => s.quadrant === q && s.status === "Covered").length;
+        const el = document.getElementById(`${q.toLowerCase()}CountText`);
+        if (el) {
+          el.innerHTML = `${qCov} <span class="font-normal text-slate-400">/ ${qAll}</span>`;
+        }
+      });
+    }
+
+    // =========================================================================
+    // 7. BASE MAP LAYERS, QUADRANT AXES & CAFÉ SAN REMO HUB
+    // =========================================================================
+    function setBaseLayer(type) {
+      const voyagerBtn = document.getElementById("tileVoyagerBtn");
+      const osmBtn = document.getElementById("tileOsmBtn");
+
+      if (type === "voyager") {
+        if (map.hasLayer(osmLayer)) map.removeLayer(osmLayer);
+        if (!map.hasLayer(voyagerLayer)) voyagerLayer.addTo(map);
+        voyagerBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm transition";
+        osmBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition";
+      } else {
+        if (map.hasLayer(voyagerLayer)) map.removeLayer(voyagerLayer);
+        if (!map.hasLayer(osmLayer)) osmLayer.addTo(map);
+        osmBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm transition";
+        voyagerBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition";
+      }
+    }
+
+    function toggleAxes() {
+      axesVisible = !axesVisible;
+      const btn = document.getElementById("toggleAxesBtn");
+      if (axesVisible) {
+        axesLayerGroup.addTo(map);
+        btn.className = "px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500 text-slate-950 shadow-lg border border-amber-300 hover:bg-amber-400 transition";
+        btn.textContent = "✚ Axes: ON";
+      } else {
+        map.removeLayer(axesLayerGroup);
+        btn.className = "px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-700 shadow-lg border border-slate-200 hover:bg-slate-100 transition";
+        btn.textContent = "✚ Axes: OFF";
+      }
+    }
+
+    function drawAxesAndSanRemoHub() {
+      const spanLat = 0.038;
+      const spanLng = 0.060;
+
+      // East–West Axis (Mittelstraße)
+      L.polyline(
+        [
+          [MIDPOINT.lat, MIDPOINT.lng - spanLng],
+          [MIDPOINT.lat, MIDPOINT.lng + spanLng]
+        ],
+        {
+          color: "#f59e0b",
+          weight: 2.5,
+          dashArray: "7, 7",
+          opacity: 0.85
+        }
+      )
+        .addTo(axesLayerGroup)
+        .bindTooltip("East–West Axis: Mittelstraße", { sticky: true });
+
+      // North–South Axis (Haferstraße – Kramerstraße)
+      L.polyline(
+        [
+          [MIDPOINT.lat - spanLat, MIDPOINT.lng],
+          [MIDPOINT.lat + spanLat, MIDPOINT.lng]
+        ],
+        {
+          color: "#f59e0b",
+          weight: 2.5,
+          dashArray: "7, 7",
+          opacity: 0.85
+        }
+      )
+        .addTo(axesLayerGroup)
+        .bindTooltip("North–South Axis: Haferstraße – Kramerstraße", { sticky: true });
+
+      const midpointIcon = L.divIcon({
+        className: "",
+        html: `<div class="midpoint-beacon"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+
+      L.marker([MIDPOINT.lat, MIDPOINT.lng], { icon: midpointIcon, zIndexOffset: 750 })
+        .addTo(axesLayerGroup)
+        .bindPopup(`
+          <div class="min-w-[200px]">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Quadrant Crossroads</div>
+            <div class="text-sm font-extrabold text-slate-900 mt-0.5">Mittelstraße × Haferstraße–Kramerstraße</div>
+            <p class="text-xs text-slate-600 mt-1">Origin dividing Lemgo into Q1 NW, Q2 NE, Q3 SW, and Q4 SE.</p>
+          </div>
+        `);
+
+      const quadrantLabels = [
+        { lat: 52.0322, lng: 8.8955, text: "Q1 NW — North-West" },
+        { lat: 52.0322, lng: 8.9095, text: "Q2 NE — North-East" },
+        { lat: 52.0235, lng: 8.8955, text: "Q3 SW — South-West" },
+        { lat: 52.0235, lng: 8.9095, text: "Q4 SE — South-East" }
+      ];
+
+      quadrantLabels.forEach((lbl) => {
+        const badgeIcon = L.divIcon({
+          className: "",
+          html: `<div class="quadrant-badge">${lbl.text}</div>`,
+          iconSize: [155, 26],
+          iconAnchor: [77, 13]
+        });
+        L.marker([lbl.lat, lbl.lng], { icon: badgeIcon, interactive: false }).addTo(axesLayerGroup);
+      });
+
+      const hubIcon = L.divIcon({
+        className: "",
+        html: `<div class="san-remo-pin" title="Café San Remo Lemgo">☕</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        popupAnchor: [0, -14]
+      });
+
+      L.marker([SAN_REMO_HUB.lat, SAN_REMO_HUB.lng], { icon: hubIcon, zIndexOffset: 950 })
+        .addTo(map)
+        .bindPopup(`
+          <div class="min-w-[215px]">
+            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+              ☕ CAMPAIGN & EVENT HUB
+            </span>
+            <div class="text-sm font-extrabold text-slate-900 mt-1">${SAN_REMO_HUB.name}</div>
+            <div class="text-xs text-slate-600 mt-0.5">${SAN_REMO_HUB.address}</div>
+            <a
+              href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Café San Remo Breite Straße 19 Lemgo")}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline"
+            >
+              Verify in Google Maps ↗
+            </a>
+          </div>
+        `);
+    }
+
+    // =========================================================================
+    // 8. OVERPASS API GEOMETRY FETCH + SAFE LEMGO FALLBACK COORDINATES
+    // =========================================================================
+    function createFallbackSegment(streetName) {
+      const norm = normalizeStreetName(streetName);
+      const pt = FALLBACK_COORDS[norm] || [MIDPOINT.lat, MIDPOINT.lng];
+      return [[pt[0], pt[1] - 0.00022], [pt[0], pt[1] + 0.00022]];
+    }
+
+    function attachOsmGeometriesToStreets() {
+      let osmMatchedCount = 0;
+
+      ALL_STREETS.forEach((street) => {
+        const primaryNorm = normalizeStreetName(street.name);
+        let matchedWays = osmWaysByNormName.get(primaryNorm) || [];
+
+        if (matchedWays.length === 0 && STREET_ALIASES[primaryNorm]) {
+          for (const aliasNorm of STREET_ALIASES[primaryNorm]) {
+            if (osmWaysByNormName.has(aliasNorm)) {
+              matchedWays = osmWaysByNormName.get(aliasNorm);
+              break;
+            }
+          }
+        }
+
+        // Disambiguate Buttergasse (Altstadt Q4) vs Buttegasse (Laubke Q3)
+        if (street.name === "Buttegasse" && matchedWays.length > 1) {
+          const laubkeWays = matchedWays.filter((w) => w.coords[0][1] < 8.895);
+          if (laubkeWays.length > 0) matchedWays = laubkeWays;
+        } else if (street.name === "Buttergasse" && matchedWays.length > 1) {
+          const altstadtWays = matchedWays.filter((w) => w.coords[0][1] > 8.898);
+          if (altstadtWays.length > 0) matchedWays = altstadtWays;
+        }
+
+        if (matchedWays.length > 0) {
+          street.ways = matchedWays.map((w) => w.coords);
+          street.matchedSource = "OSM Overpass";
+          if (street.status === "Covered") osmMatchedCount++;
+        } else {
+          street.ways = [createFallbackSegment(street.name)];
+          street.matchedSource = "Fallback Coords";
+        }
+      });
+
+      const coveredCount = ALL_STREETS.filter((s) => s.status === "Covered").length;
+      document.getElementById("osmMatchCounter").textContent =
+        `${osmMatchedCount} / ${coveredCount} covered roads snapped to Overpass OSM`;
+    }
+
+    async function fetchRealOsmStreets(refitAfter = true) {
+      const bannerText = document.getElementById("overpassBannerText");
+      const pulseDot = document.getElementById("livePulseDot");
+      const apiSourceLabel = document.getElementById("apiSourceLabel");
+
+      pulseDot.className = "w-2 h-2 rounded-full bg-amber-400 animate-ping";
+
+      const overpassQuery = `
+        [out:json][timeout:25];
+        (
+          way["highway"]["name"](${LEMGO_BBOX});
+          way["place"="square"]["name"](${LEMGO_BBOX});
+        );
+        out geom;
+      `;
+
+      const endpoints = [
+        { name: "Overpass DE", url: "https://overpass-api.de/api/interpreter" },
+        { name: "Overpass Kumi", url: "https://overpass.kumi.systems/api/interpreter" }
+      ];
+
+      let osmData = null;
+      let usedEndpoint = "Fallback Coords";
+
+      for (const ep of endpoints) {
+        try {
+          bannerText.textContent = `Querying ${ep.name} for Lemgo streets...`;
+          const res = await fetch(ep.url, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+            body: "data=" + encodeURIComponent(overpassQuery)
+          });
+          if (!res.ok) continue;
+          const json = await res.json();
+          if (json && Array.isArray(json.elements) && json.elements.length > 0) {
+            osmData = json;
+            usedEndpoint = ep.name;
+            break;
+          }
+        } catch (err) {
+          // Try next endpoint
+        }
+      }
+
+      if (osmData) {
+        osmWaysByNormName.clear();
+        osmData.elements.forEach((el) => {
+          if (!el.tags || !el.tags.name || !Array.isArray(el.geometry) || el.geometry.length < 2) return;
+          const norm = normalizeStreetName(el.tags.name);
+          const coords = el.geometry.map((pt) => [pt.lat, pt.lon]);
+          if (!osmWaysByNormName.has(norm)) {
+            osmWaysByNormName.set(norm, []);
+          }
+          osmWaysByNormName.get(norm).push({
+            rawName: el.tags.name,
+            highway: el.tags.highway || "road",
+            coords
+          });
+        });
+        osmDataLoaded = true;
+        apiSourceLabel.textContent = `✓ ${usedEndpoint}`;
+        bannerText.textContent = "Real OSM Road Geometries Active";
+      } else {
+        apiSourceLabel.textContent = "Fallback Active";
+        bannerText.textContent = "Using Lemgo Fallback Coords (Overpass busy)";
+      }
+
+      pulseDot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      attachOsmGeometriesToStreets();
+      renderMapLayers();
+      renderSidebarList();
+
+      if (refitAfter) {
+        zoomPreset("full");
+      }
+    }
+
+    function retryOverpassSnap() {
+      fetchRealOsmStreets(true);
+    }
+
+    // =========================================================================
+    // 9. EXACT ROAD MIDPOINT & RENDERING COVERED / UNCOVERED LAYERS
+    // =========================================================================
+    function computeExactRoadMidpoint(ways) {
+      if (!ways || ways.length === 0) return [MIDPOINT.lat, MIDPOINT.lng];
+
+      let longestWay = ways[0];
+      let maxLen = -1;
+
+      ways.forEach((coords) => {
+        let len = 0;
+        for (let i = 1; i < coords.length; i++) {
+          const dLat = coords[i][0] - coords[i - 1][0];
+          const dLng = coords[i][1] - coords[i - 1][1];
+          len += Math.sqrt(dLat * dLat + dLng * dLng);
+        }
+        if (len > maxLen) {
+          maxLen = len;
+          longestWay = coords;
+        }
+      });
+
+      if (!longestWay || longestWay.length === 0) return [MIDPOINT.lat, MIDPOINT.lng];
+      if (longestWay.length === 1) return longestWay[0];
+
+      const segLengths = [];
+      let totalDist = 0;
+      for (let i = 1; i < longestWay.length; i++) {
+        const dLat = longestWay[i][0] - longestWay[i - 1][0];
+        const dLng = longestWay[i][1] - longestWay[i - 1][1];
+        const d = Math.sqrt(dLat * dLat + dLng * dLng);
+        segLengths.push(d);
+        totalDist += d;
+      }
+
+      if (totalDist === 0) return longestWay[0];
+
+      const halfDist = totalDist / 2;
+      let accumulated = 0;
+      for (let i = 0; i < segLengths.length; i++) {
+        const segLen = segLengths[i];
+        if (accumulated + segLen >= halfDist) {
+          const ratio = segLen === 0 ? 0 : (halfDist - accumulated) / segLen;
+          const lat = longestWay[i][0] + ratio * (longestWay[i + 1][0] - longestWay[i][0]);
+          const lng = longestWay[i][1] + ratio * (longestWay[i + 1][1] - longestWay[i][1]);
+          return [lat, lng];
+        }
+        accumulated += segLen;
+      }
+
+      return longestWay[Math.floor(longestWay.length / 2)];
+    }
+
+    function getFilteredStreets() {
+      return ALL_STREETS.filter((street) => {
+        const matchesQuad = activeQuadrant === "ALL" || street.quadrant === activeQuadrant;
+        const matchesStatus =
+          statusMode === "BOTH" ||
+          (statusMode === "COVERED" && street.status === "Covered") ||
+          (statusMode === "UNCOVERED" && street.status === "Not Covered");
+
+        const q = searchQuery.trim().toLowerCase();
+        const matchesQuery =
+          !q ||
+          street.name.toLowerCase().includes(q) ||
+          street.district.toLowerCase().includes(q) ||
+          street.quadrant.toLowerCase().includes(q) ||
+          street.status.toLowerCase().includes(q);
+
+        return matchesQuad && matchesStatus && matchesQuery;
+      });
+    }
+
+    function renderMapLayers() {
+      coveredRoadsLayerGroup.clearLayers();
+      coveredTicksLayerGroup.clearLayers();
+      uncoveredRoadsLayerGroup.clearLayers();
+      renderedStreetMap.clear();
+
+      const filtered = getFilteredStreets();
+      let hasAnyUncoveredVisible = false;
+
+      filtered.forEach((street) => {
+        const ways = street.ways && street.ways.length > 0
+          ? street.ways
+          : [createFallbackSegment(street.name)];
+
+        const isCovered = street.status === "Covered";
+        const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(street.name + ", 32657 Lemgo")}`;
+        const statusBadge = isCovered
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ COVERED</span>`
+          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">● NOT COVERED</span>`;
+
+        const popupHtml = `
+          <div class="min-w-[220px]">
+            <div class="flex items-center justify-between gap-2">
+              ${statusBadge}
+              <span class="text-[11px] font-bold text-slate-500">${street.quadrant}</span>
+            </div>
+            <div class="text-sm font-extrabold text-slate-900 mt-1.5">${street.name}</div>
+            <div class="text-xs text-slate-600 mt-0.5">${street.quadName}</div>
+            <div class="text-[11px] text-slate-500 mt-1 pb-1.5 border-b border-slate-100">
+              District: <span class="font-medium text-slate-700">${street.district}</span> · <span>${street.matchedSource || "Fallback"}</span>
+            </div>
+            <a
+              href="${gmapsUrl}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline"
+            >
+              Verify in Google Maps ↗
+            </a>
+          </div>
+        `;
+
+        const polylines = [];
+        const combinedBounds = L.latLngBounds([]);
+        const targetRoadGroup = isCovered ? coveredRoadsLayerGroup : uncoveredRoadsLayerGroup;
+
+        if (!isCovered) hasAnyUncoveredVisible = true;
+
+        ways.forEach((coords) => {
+          const style = isCovered
+            ? {
+                color: "#16a34a",
+                weight: 6,
+                opacity: 0.85,
+                lineCap: "round",
+                lineJoin: "round"
+              }
+            : {
+                color: "#ef4444",
+                weight: 3.5,
+                dashArray: "6, 6",
+                opacity: 0.72
+              };
+
+          const line = L.polyline(coords, style).bindPopup(popupHtml);
+
+          if (isCovered) {
+            line.on("mouseover", () => {
+              line.setStyle({ color: "#15803d", weight: 8, opacity: 1 });
+            });
+            line.on("mouseout", () => {
+              if (window.activeHighlightedStreet !== street.name) {
+                line.setStyle({ color: "#16a34a", weight: 6, opacity: 0.85 });
+              }
+            });
+          }
+
+          line.addTo(targetRoadGroup);
+          polylines.push(line);
+          coords.forEach((pt) => combinedBounds.extend(pt));
+        });
+
+        const midpoint = computeExactRoadMidpoint(ways);
+        const icon = isCovered
+          ? L.divIcon({
+              className: "exact-tick-wrapper",
+              html: `<div class="exact-tick" title="${street.name} (${street.quadrant} · Covered)">✓</div>`,
+              iconSize: [20, 20],
+              iconAnchor: [10, 10],
+              popupAnchor: [0, -11]
+            })
+          : L.divIcon({
+              className: "exact-tick-wrapper",
+              html: `<div class="uncovered-dot" title="${street.name} (${street.quadrant} · Not Covered)"></div>`,
+              iconSize: [12, 12],
+              iconAnchor: [6, 6],
+              popupAnchor: [0, -8]
+            });
+
+        const targetMarkerGroup = isCovered ? coveredTicksLayerGroup : uncoveredRoadsLayerGroup;
+        const marker = L.marker(midpoint, {
+          icon,
+          title: `${street.name} (${street.quadrant} · ${street.status})`
+        })
+          .bindPopup(popupHtml)
+          .addTo(targetMarkerGroup);
+
+        renderedStreetMap.set(street.name, {
+          street,
+          polylines,
+          marker,
+          midpoint,
+          bounds: combinedBounds
+        });
+      });
+
+      if (hasAnyUncoveredVisible) {
+        if (!map.hasLayer(uncoveredRoadsLayerGroup)) uncoveredRoadsLayerGroup.addTo(map);
+      } else {
+        if (map.hasLayer(uncoveredRoadsLayerGroup)) map.removeLayer(uncoveredRoadsLayerGroup);
+      }
+    }
+
+    // =========================================================================
+    // 10. SIDEBAR LIST & INTERACTIONS
+    // =========================================================================
+    function renderSidebarList() {
+      const container = document.getElementById("streetListContainer");
+      const countLabel = document.getElementById("visibleCountLabel");
+      const filtered = getFilteredStreets();
+
+      countLabel.textContent = `Showing ${filtered.length} matching streets`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 px-4 text-slate-400">
+            <div class="text-2xl mb-1">🔎</div>
+            <div class="text-xs font-semibold text-slate-600">No streets match your current filters</div>
+            <button type="button" onclick="resetFilters()" class="mt-2 text-xs text-emerald-600 font-bold underline">
+              Reset filters
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const quadColors = {
+        Q1: "bg-sky-50 text-sky-700 border-sky-200",
+        Q2: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        Q3: "bg-amber-50 text-amber-700 border-amber-200",
+        Q4: "bg-purple-50 text-purple-700 border-purple-200"
+      };
+
+      container.innerHTML = filtered
+        .map((street, idx) => {
+          const isCovered = street.status === "Covered";
+          const badgeIconClass = isCovered
+            ? "bg-emerald-100 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white"
+            : "bg-rose-100 text-rose-700 group-hover:bg-rose-600 group-hover:text-white";
+          const quadClass = quadColors[street.quadrant] || "bg-slate-100 text-slate-700";
+          const safeName = street.name.replace(/'/g, "\\'");
+
+          return `
+            <button
+              type="button"
+              onclick="focusStreet('${safeName}')"
+              class="w-full text-left px-3 py-2 rounded-xl border border-slate-100 hover:border-emerald-300 hover:bg-slate-50 transition flex items-center justify-between gap-2 group"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 transition ${badgeIconClass}">
+                  ${isCovered ? idx + 1 : "•"}
+                </span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-800 truncate">
+                    ${street.name}
+                  </div>
+                  <div class="text-[10px] text-slate-400 truncate">
+                    ${street.district} · <span class="${isCovered ? "text-emerald-600 font-semibold" : "text-rose-500 font-semibold"}">${street.status}</span>
+                  </div>
+                </div>
+              </div>
+              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${quadClass}">
+                ${street.quadrant}
+              </span>
+            </button>
+          `;
+        })
+        .join("");
+    }
+
+    function focusStreet(streetName) {
+      const entry = renderedStreetMap.get(streetName);
+      if (!entry) return;
+
+      if (window.innerWidth < 768) {
+        setSidebarState(false);
+      }
+
+      renderedStreetMap.forEach((item) => {
+        if (item.street.status === "Covered") {
+          item.polylines.forEach((line) => {
+            line.setStyle({ color: "#16a34a", weight: 6, opacity: 0.85 });
+          });
+        }
+      });
+
+      window.activeHighlightedStreet = streetName;
+      if (entry.street.status === "Covered") {
+        entry.polylines.forEach((line) => {
+          line.setStyle({ color: "#eab308", weight: 9, opacity: 1 });
+          line.bringToFront();
+        });
+      }
+
+      if (entry.bounds && entry.bounds.isValid()) {
+        map.fitBounds(entry.bounds.pad(0.45), { maxZoom: 17 });
+      } else {
+        map.flyTo(entry.midpoint, 17, { duration: 0.7 });
+      }
+
+      setTimeout(() => {
+        entry.marker.openPopup();
+      }, 320);
+    }
+
+    function setStatusMode(mode) {
+      statusMode = mode;
+      renderMapLayers();
+      renderSidebarList();
+    }
+
+    function setQuadrantFilter(quad) {
+      activeQuadrant = activeQuadrant === quad && quad !== "ALL" ? "ALL" : quad;
+
+      document.querySelectorAll(".qtab-pill").forEach((btn) => {
+        const isMatch = btn.getAttribute("data-qtab") === activeQuadrant;
+        if (isMatch) {
+          btn.className = "qtab-pill px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-600 text-white shadow-sm";
+        } else {
+          btn.className = "qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100";
+        }
+      });
+
+      document.querySelectorAll(".quad-card").forEach((card) => {
+        const isMatch = card.getAttribute("data-q") === activeQuadrant;
+        card.classList.toggle("ring-2", isMatch);
+        card.classList.toggle("ring-emerald-500", isMatch);
+        card.classList.toggle("border-emerald-400", isMatch);
+      });
+
+      renderMapLayers();
+      renderSidebarList();
+
+      const bounds = L.latLngBounds([]);
+      renderedStreetMap.forEach((entry) => {
+        if (entry.bounds && entry.bounds.isValid()) {
+          bounds.extend(entry.bounds);
+        }
+      });
+      if (bounds.isValid()) {
+        map.fitBounds(bounds.pad(0.18), { maxZoom: 16 });
+      }
+    }
+
+    function zoomPreset(zone) {
+      if (window.innerWidth < 768) {
+        setSidebarState(false);
+      }
+
+      if (zone === "full") {
+        const bounds = L.latLngBounds([]);
+        renderedStreetMap.forEach((entry, name) => {
+          const st = entry.street;
+          if (statusMode === "BOTH" && st.status !== "Covered") return;
+          if (entry.bounds && entry.bounds.isValid()) bounds.extend(entry.bounds);
+        });
+        if (bounds.isValid()) {
+          map.fitBounds(bounds.pad(0.12));
+        } else {
+          map.flyTo([MIDPOINT.lat, MIDPOINT.lng], 14);
+        }
+      } else if (zone === "altstadt") {
+        map.flyTo([52.0274, 8.9035], 16, { duration: 0.7 });
+      } else if (zone === "west") {
+        map.flyTo([52.0338, 8.8885], 15, { duration: 0.7 });
+      } else if (zone === "spiegelberg") {
+        map.flyTo([52.0368, 8.9128], 16, { duration: 0.7 });
+      } else if (zone === "laubke") {
+        map.flyTo([52.0212, 8.8878], 16, { duration: 0.7 });
+      }
+    }
+
+    function handleSearch(val) {
+      searchQuery = val;
+      document.getElementById("clearSearchBtn").classList.toggle("hidden", !val);
+      renderMapLayers();
+      renderSidebarList();
+    }
+
+    function clearSearch() {
+      searchQuery = "";
+      const input = document.getElementById("streetSearchInput");
+      input.value = "";
+      document.getElementById("clearSearchBtn").classList.add("hidden");
+      renderMapLayers();
+      renderSidebarList();
+    }
+
+    function resetFilters() {
+      clearSearch();
+      statusMode = "COVERED";
+      document.getElementById("statusFilterSelect").value = "COVERED";
+      activeQuadrant = "ALL";
+      setQuadrantFilter("ALL");
+    }
+
+    function toggleSidebar() {
+      setSidebarState(!sidebarOpen);
+    }
+
+    function setSidebarState(open) {
+      sidebarOpen = open;
+      const panel = document.getElementById("sidebarPanel");
+      if (open) {
+        panel.classList.remove("-translate-x-[115%]");
+      } else {
+        panel.classList.add("-translate-x-[115%]");
+      }
+    }
+
+    window.addEventListener("load", initMap);
+  </script>
+</body>
+</html>
