@@ -170,8 +170,8 @@
   <!-- Map Controls: Bottom bar on mobile, Top-Right on desktop -->
   <div
     class="fixed bottom-3 left-3 right-3 sm:bottom-auto sm:top-3 sm:left-auto sm:right-14 z-[998] flex flex-wrap items-center justify-center sm:justify-end gap-1.5 pointer-events-none">
-    <button type="button" onclick="retryOverpassSnap()"
-      class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-800 shadow-lg border border-slate-200 hover:bg-slate-100 transition"
+    <button id="snapRoadsBtn" type="button" onclick="retryOverpassSnap()"
+      class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-800 shadow-lg border border-slate-200 hover:bg-slate-100 transition disabled:opacity-75 disabled:cursor-wait"
       title="Re-query Overpass API for exact road geometries">
       ↻ Snap Roads
     </button>
@@ -859,11 +859,16 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       const val = (rawStatus || "").toLowerCase().trim();
       if (
         val === "covered" ||
+        val.startsWith("covered ") ||
+        val.startsWith("covered(") ||
         val === "yes" ||
+        val === "ja" ||
         val === "done" ||
+        val === "erledigt" ||
         val === "true" ||
         val === "1" ||
-        val === "abgedeckt"
+        val === "abgedeckt" ||
+        val === "✓"
       ) {
         return "Covered";
       }
@@ -878,7 +883,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
       let currentQuadrant = "Q4";
       const parsedStreets = [];
-      const seenNormalized = new Set();
+      const seenByNorm = new Map();
 
       for (const line of lines) {
         const cols = splitCsvLine(line);
@@ -956,11 +961,18 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         if (!streetName || /^\d+([.,]\d+)?%?$/.test(streetName.trim())) continue;
 
         const normKey = normalizeStreetName(streetName);
-        if (!normKey || seenNormalized.has(normKey)) continue;
-        seenNormalized.add(normKey);
+        if (!normKey) continue;
 
         const status = normalizeStatus(statusRaw);
-        parsedStreets.push({
+        if (seenByNorm.has(normKey)) {
+          const existing = seenByNorm.get(normKey);
+          if (existing.status !== "Covered" && status === "Covered") {
+            existing.status = "Covered";
+          }
+          continue;
+        }
+
+        const streetObj = {
           name: streetName,
           district: district || "Kernstadt / Altstadt",
           quadrant: rowQuad,
@@ -968,7 +980,9 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           status,
           ways: null,
           matchedSource: null
-        });
+        };
+        seenByNorm.set(normKey, streetObj);
+        parsedStreets.push(streetObj);
       }
 
       return parsedStreets;
@@ -1253,6 +1267,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       document.getElementById("kpiPercent").textContent = `${pct}%`;
       document.getElementById("kpiBar").style.width = `${Math.min(100, parseFloat(pct))}%`;
       document.getElementById("mobileKpiLabel").textContent = `Streets (${covered} / ${total})`;
+      document.getElementById("streetSearchInput").placeholder = `Search ${covered} covered streets...`;
 
       ["Q1", "Q2", "Q3", "Q4"].forEach((q) => {
         const qAll = ALL_STREETS.filter((s) => s.quadrant === q).length;
@@ -1272,11 +1287,11 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       const btn = document.getElementById("toggleAxesBtn");
       if (axesVisible) {
         axesLayerGroup.addTo(map);
-        btn.className = "px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500 text-slate-950 shadow-lg border border-amber-300 hover:bg-amber-400 transition";
+        btn.className = "pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500 text-slate-950 shadow-lg border border-amber-300 hover:bg-amber-400 transition";
         btn.textContent = "✚ Axes: ON";
       } else {
         map.removeLayer(axesLayerGroup);
-        btn.className = "px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-700 shadow-lg border border-slate-200 hover:bg-slate-100 transition";
+        btn.className = "pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-700 shadow-lg border border-slate-200 hover:bg-slate-100 transition";
         btn.textContent = "✚ Axes: OFF";
       }
     }
@@ -1429,10 +1444,22 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         `${osmMatchedCount} / ${coveredCount} covered roads snapped to Overpass OSM`;
     }
 
+    let isOverpassInFlight = false;
+
     async function fetchRealOsmStreets(refitAfter = true) {
+      if (isOverpassInFlight) return;
+      isOverpassInFlight = true;
+
       const bannerText = document.getElementById("overpassBannerText");
       const pulseDot = document.getElementById("livePulseDot");
       const apiSourceLabel = document.getElementById("apiSourceLabel");
+      const snapBtn = document.getElementById("snapRoadsBtn");
+
+      if (snapBtn) {
+        snapBtn.disabled = true;
+        snapBtn.textContent = "↻ Syncing...";
+        snapBtn.className = "pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-100 text-amber-900 shadow-lg border border-amber-300 transition disabled:opacity-80 disabled:cursor-wait";
+      }
 
       pulseDot.className = "w-2 h-2 rounded-full bg-amber-400 animate-ping";
 
@@ -1538,6 +1565,19 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       if (refitAfter) {
         zoomPreset("full");
       }
+
+      isOverpassInFlight = false;
+      if (snapBtn) {
+        snapBtn.disabled = false;
+        snapBtn.textContent = osmData ? "✓ Snapped" : "⚠ Fallback";
+        snapBtn.className = osmData
+          ? "pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 text-white shadow-lg border border-emerald-500 transition"
+          : "pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-rose-600 text-white shadow-lg border border-rose-500 transition";
+        setTimeout(() => {
+          snapBtn.textContent = "↻ Snap Roads";
+          snapBtn.className = "pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-800 shadow-lg border border-slate-200 hover:bg-slate-100 transition disabled:opacity-75 disabled:cursor-wait";
+        }, 2000);
+      }
     }
 
     function retryOverpassSnap() {
@@ -1598,6 +1638,9 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     }
 
     function getFilteredStreets() {
+      const q = searchQuery.trim().toLowerCase();
+      const qNorm = normalizeStreetName(searchQuery);
+
       return ALL_STREETS.filter((street) => {
         const matchesQuad = activeQuadrant === "ALL" || street.quadrant === activeQuadrant;
         const matchesStatus =
@@ -1605,10 +1648,10 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           (statusMode === "COVERED" && street.status === "Covered") ||
           (statusMode === "UNCOVERED" && street.status === "Not Covered");
 
-        const q = searchQuery.trim().toLowerCase();
         const matchesQuery =
           !q ||
           street.name.toLowerCase().includes(q) ||
+          (qNorm && normalizeStreetName(street.name).includes(qNorm)) ||
           street.district.toLowerCase().includes(q) ||
           street.quadrant.toLowerCase().includes(q) ||
           street.status.toLowerCase().includes(q);
