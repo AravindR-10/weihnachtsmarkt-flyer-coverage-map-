@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -14,12 +15,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Leaflet CSS -->
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-    crossorigin=""
-  />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 
   <style>
     * {
@@ -27,11 +24,13 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
-    html, body {
+    html,
+    body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100vh;
+      height: 100dvh;
       overflow: hidden;
       background-color: #f8fafc;
     }
@@ -39,7 +38,14 @@
     #map {
       width: 100%;
       height: 100vh;
+      height: 100dvh;
       z-index: 1;
+    }
+
+    button,
+    select,
+    a {
+      touch-action: manipulation;
     }
 
     /* Exact Street Midpoint Checkmark Pin */
@@ -128,13 +134,16 @@
     .custom-scroll::-webkit-scrollbar {
       width: 6px;
     }
+
     .custom-scroll::-webkit-scrollbar-track {
       background: transparent;
     }
+
     .custom-scroll::-webkit-scrollbar-thumb {
       background: rgba(148, 163, 184, 0.45);
       border-radius: 9999px;
     }
+
     .custom-scroll::-webkit-scrollbar-thumb:hover {
       background: rgba(148, 163, 184, 0.7);
     }
@@ -144,74 +153,47 @@
       border-radius: 14px !important;
       box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22) !important;
       padding: 2px !important;
+      max-width: calc(100vw - 40px);
     }
+
     .leaflet-popup-content {
       margin: 12px 14px !important;
     }
   </style>
 </head>
-<body class="relative w-full h-screen overflow-hidden select-none">
+
+<body class="relative w-full h-screen h-dvh overflow-hidden select-none">
 
   <!-- Full-Screen Leaflet Map -->
   <div id="map"></div>
 
-  <!-- Top-Right Controls: Tile Switcher + Axis Toggle + Sync/Retry -->
-  <div class="fixed top-3 right-14 z-[1000] flex flex-wrap items-center justify-end gap-1.5">
-    <button
-      type="button"
-      onclick="retryOverpassSnap()"
-      class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-800 shadow-lg border border-slate-200 hover:bg-slate-100 transition"
-      title="Re-query Overpass API for exact road geometries"
-    >
+  <!-- Map Controls: Bottom bar on mobile, Top-Right on desktop -->
+  <div
+    class="fixed bottom-3 left-3 right-3 sm:bottom-auto sm:top-3 sm:left-auto sm:right-14 z-[998] flex flex-wrap items-center justify-center sm:justify-end gap-1.5 pointer-events-none">
+    <button type="button" onclick="retryOverpassSnap()"
+      class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-800 shadow-lg border border-slate-200 hover:bg-slate-100 transition"
+      title="Re-query Overpass API for exact road geometries">
       ↻ Snap Roads
     </button>
 
-    <button
-      id="toggleAxesBtn"
-      type="button"
-      onclick="toggleAxes()"
-      class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500 text-slate-950 shadow-lg border border-amber-300 hover:bg-amber-400 transition"
-      title="Show/Hide Mittelstraße × Haferstraße–Kramerstraße dividing axes"
-    >
+    <button id="toggleAxesBtn" type="button" onclick="toggleAxes()"
+      class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500 text-slate-950 shadow-lg border border-amber-300 hover:bg-amber-400 transition"
+      title="Show/Hide Mittelstraße × Haferstraße–Kramerstraße dividing axes">
       ✚ Axes: ON
     </button>
-
-    <div class="flex items-center bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-lg border border-slate-200/90">
-      <button
-        id="tileVoyagerBtn"
-        type="button"
-        onclick="setBaseLayer('voyager')"
-        class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm transition"
-      >
-        Google-Style Light
-      </button>
-      <button
-        id="tileOsmBtn"
-        type="button"
-        onclick="setBaseLayer('osm')"
-        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition"
-      >
-        OpenStreetMap
-      </button>
-    </div>
   </div>
 
-  <!-- Mobile Sidebar Toggle Button -->
-  <button
-    id="mobileToggleBtn"
-    type="button"
-    onclick="toggleSidebar()"
-    class="md:hidden fixed top-3 left-3 z-[1001] flex items-center gap-2 bg-slate-900/95 text-white px-3.5 py-2.5 rounded-xl shadow-lg border border-slate-700 text-xs font-semibold active:scale-95 transition"
-  >
+  <!-- Floating Re-open Sidebar Button (Desktop + Mobile when panel is closed) -->
+  <button id="mobileToggleBtn" type="button" onclick="toggleSidebar()"
+    class="hidden fixed top-3 left-3 z-[1001] flex items-center gap-2 bg-slate-900/95 hover:bg-slate-800 text-white px-3.5 py-2.5 rounded-xl shadow-lg border border-slate-700 text-xs font-semibold active:scale-95 transition"
+    title="Open Street Explorer Panel">
     <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
     <span id="mobileKpiLabel">Streets (77 / 202)</span>
   </button>
 
   <!-- Floating Left Dashboard & Street Explorer Panel -->
-  <aside
-    id="sidebarPanel"
-    class="fixed top-3 left-3 bottom-3 z-[1000] w-[calc(100vw-1.5rem)] max-w-[405px] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden transition-transform duration-300 ease-out"
-  >
+  <aside id="sidebarPanel"
+    class="fixed top-3 left-3 bottom-3 z-[1000] w-[calc(100vw-1.5rem)] max-w-[405px] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-slate-200/90 flex flex-col overflow-y-auto md:overflow-hidden custom-scroll transition-transform duration-300 ease-out">
     <!-- Header & Live Overpass Matching Progress -->
     <div class="px-4 pt-3.5 pb-3 bg-gradient-to-br from-slate-900 via-slate-800 to-emerald-950 text-white shrink-0">
       <div class="flex items-start justify-between gap-2">
@@ -227,12 +209,9 @@
             Source: Built-in CSV Snapshot (202 streets)
           </p>
         </div>
-        <button
-          type="button"
-          onclick="toggleSidebar()"
-          class="md:hidden p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
-          title="Collapse Panel"
-        >
+        <button type="button" onclick="toggleSidebar()"
+          class="p-1.5 px-2 rounded-lg bg-white/10 hover:bg-white/25 text-white text-xs font-bold shrink-0 transition"
+          title="Close Panel" aria-label="Close Panel">
           ✕
         </button>
       </div>
@@ -258,7 +237,9 @@
           <span id="kpiPercent" class="font-extrabold text-emerald-300">38.1%</span>
         </div>
         <div class="w-full h-2 bg-slate-700/90 rounded-full overflow-hidden mt-1.5">
-          <div id="kpiBar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full transition-all duration-300" style="width: 38.1%"></div>
+          <div id="kpiBar"
+            class="h-full bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full transition-all duration-300"
+            style="width: 38.1%"></div>
         </div>
       </div>
     </div>
@@ -266,22 +247,16 @@
     <!-- Collapsible Live Google Sheets Sync & CSV Import Panel -->
     <div id="csvSyncPanel" class="px-3.5 py-2 bg-emerald-950/5 border-b border-slate-200/90 shrink-0">
       <div class="flex items-center justify-between">
-        <button
-          type="button"
-          onclick="toggleSyncDrawer()"
-          class="text-[11px] font-extrabold text-slate-800 hover:text-emerald-700 flex items-center gap-1.5 transition"
-        >
-          <span>☁️ Google Sheets Live Sync & CSV Import</span>
+        <button type="button" onclick="toggleSyncDrawer()"
+          class="text-[11px] font-extrabold text-slate-800 hover:text-emerald-700 flex items-center gap-1.5 transition">
+          <span>☁️ Google Sheets Live Sync</span>
           <span id="syncDrawerArrow" class="text-[10px] text-slate-500">▾</span>
         </button>
         <div class="flex items-center gap-2">
           <span id="syncStatusMsg" class="text-[10px] font-semibold text-emerald-700">202 rows loaded</span>
-          <button
-            type="button"
-            onclick="resetToDefaultCsv()"
+          <button type="button" onclick="resetToDefaultCsv()"
             class="text-[10px] font-bold text-slate-500 hover:text-slate-800 underline"
-            title="Restore built-in 202-street CSV snapshot"
-          >
+            title="Restore built-in 202-street CSV snapshot">
             Reset CSV
           </button>
         </div>
@@ -290,69 +265,22 @@
       <div id="syncDrawerBody" class="mt-2 space-y-2">
         <!-- Google Sheets Published CSV URL Input -->
         <div class="flex gap-1.5">
-          <input
-            id="sheetCsvUrlInput"
-            type="url"
+          <input id="sheetCsvUrlInput" type="url"
             placeholder="Paste published Google Sheet CSV URL (.../pub?output=csv)"
-            class="flex-1 px-2.5 py-1.5 text-[11px] bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800"
-          />
-          <button
-            type="button"
-            onclick="syncFromGoogleSheetUrl(false)"
-            class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm transition shrink-0"
-          >
+            class="flex-1 px-2.5 py-1.5 text-[11px] bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800" />
+          <button type="button" onclick="syncFromGoogleSheetUrl(false)"
+            class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm transition shrink-0">
             Sync Sheet
           </button>
         </div>
 
-        <!-- Auto-Sync Toggle + Local CSV File Upload + Paste CSV -->
+        <!-- Auto-Sync Toggle -->
         <div class="flex flex-wrap items-center justify-between gap-1.5">
           <label class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-600 cursor-pointer">
-            <input
-              id="autoSyncCheckbox"
-              type="checkbox"
-              onchange="toggleAutoSyncSetting(this.checked)"
-              class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-            />
+            <input id="autoSyncCheckbox" type="checkbox" onchange="toggleAutoSyncSetting(this.checked)"
+              class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
             <span>Auto-sync live CSV (30s)</span>
           </label>
-
-          <div class="flex items-center gap-1.5">
-            <label class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-bold cursor-pointer transition">
-              📂 Upload .CSV
-              <input
-                id="csvFileInput"
-                type="file"
-                accept=".csv,text/csv"
-                onchange="handleCsvFileUpload(event)"
-                class="hidden"
-              />
-            </label>
-            <button
-              type="button"
-              onclick="togglePasteCsvBox()"
-              class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-bold transition"
-            >
-              📋 Paste CSV
-            </button>
-          </div>
-        </div>
-
-        <!-- Optional Raw CSV Paste Area -->
-        <div id="pasteCsvBox" class="hidden space-y-1.5 pt-1">
-          <textarea
-            id="rawCsvTextarea"
-            rows="3"
-            placeholder="Paste CSV rows here (e.g. Kernstadt / Altstadt,Breite Straße,Covered or Breite Straße,Covered)..."
-            class="w-full p-2 text-[10px] font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800"
-          ></textarea>
-          <button
-            type="button"
-            onclick="applyPastedCsv()"
-            class="w-full py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold transition"
-          >
-            Apply Pasted CSV Data
-          </button>
         </div>
       </div>
     </div>
@@ -361,83 +289,59 @@
     <div class="px-3.5 pt-2.5 pb-2 bg-slate-50 border-b border-slate-200/80 shrink-0">
       <!-- Dynamic Quadrant Breakdown Cards -->
       <div class="grid grid-cols-2 gap-1.5">
-        <button
-          type="button"
-          data-q="Q1"
-          onclick="setQuadrantFilter('Q1')"
-          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left"
-        >
+        <button type="button" data-q="Q1" onclick="setQuadrantFilter('Q1')"
+          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left">
           <div>
             <div class="text-[10px] font-bold text-slate-500 uppercase">Q1 · North-West</div>
-            <div id="q1CountText" class="text-xs font-extrabold text-slate-800">26 <span class="font-normal text-slate-400">covered</span></div>
+            <div id="q1CountText" class="text-xs font-extrabold text-slate-800">26 <span
+                class="font-normal text-slate-400">covered</span></div>
           </div>
-          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200">NW</span>
+          <span
+            class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200">NW</span>
         </button>
 
-        <button
-          type="button"
-          data-q="Q2"
-          onclick="setQuadrantFilter('Q2')"
-          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left"
-        >
+        <button type="button" data-q="Q2" onclick="setQuadrantFilter('Q2')"
+          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left">
           <div>
             <div class="text-[10px] font-bold text-slate-500 uppercase">Q2 · North-East</div>
-            <div id="q2CountText" class="text-xs font-extrabold text-slate-800">18 <span class="font-normal text-slate-400">covered</span></div>
+            <div id="q2CountText" class="text-xs font-extrabold text-slate-800">18 <span
+                class="font-normal text-slate-400">covered</span></div>
           </div>
-          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">NE</span>
+          <span
+            class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">NE</span>
         </button>
 
-        <button
-          type="button"
-          data-q="Q3"
-          onclick="setQuadrantFilter('Q3')"
-          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left"
-        >
+        <button type="button" data-q="Q3" onclick="setQuadrantFilter('Q3')"
+          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left">
           <div>
             <div class="text-[10px] font-bold text-slate-500 uppercase">Q3 · South-West</div>
-            <div id="q3CountText" class="text-xs font-extrabold text-slate-800">13 <span class="font-normal text-slate-400">covered</span></div>
+            <div id="q3CountText" class="text-xs font-extrabold text-slate-800">13 <span
+                class="font-normal text-slate-400">covered</span></div>
           </div>
-          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">SW</span>
+          <span
+            class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">SW</span>
         </button>
 
-        <button
-          type="button"
-          data-q="Q4"
-          onclick="setQuadrantFilter('Q4')"
-          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left"
-        >
+        <button type="button" data-q="Q4" onclick="setQuadrantFilter('Q4')"
+          class="quad-card p-2 rounded-xl border border-slate-200 bg-white hover:border-emerald-400 transition flex items-center justify-between text-left">
           <div>
             <div class="text-[10px] font-bold text-slate-500 uppercase">Q4 · South-East</div>
-            <div id="q4CountText" class="text-xs font-extrabold text-slate-800">20 <span class="font-normal text-slate-400">covered</span></div>
+            <div id="q4CountText" class="text-xs font-extrabold text-slate-800">20 <span
+                class="font-normal text-slate-400">covered</span></div>
           </div>
-          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">SE</span>
+          <span
+            class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">SE</span>
         </button>
       </div>
 
-      <!-- Quadrant Filter Tabs + Status Filter Toggle (Covered / Not Covered / Both) -->
-      <div class="flex flex-wrap items-center gap-1 mt-2">
-        <button type="button" data-qtab="ALL" onclick="setQuadrantFilter('ALL')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-600 text-white shadow-sm">
-          All
-        </button>
-        <button type="button" data-qtab="Q1" onclick="setQuadrantFilter('Q1')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
-          Q1 NW
-        </button>
-        <button type="button" data-qtab="Q2" onclick="setQuadrantFilter('Q2')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
-          Q2 NE
-        </button>
-        <button type="button" data-qtab="Q3" onclick="setQuadrantFilter('Q3')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
-          Q3 SW
-        </button>
-        <button type="button" data-qtab="Q4" onclick="setQuadrantFilter('Q4')" class="qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
-          Q4 SE
-        </button>
-
-        <select
-          id="statusFilterSelect"
-          onchange="setStatusMode(this.value)"
-          class="ml-auto px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          title="Filter map & list by coverage status"
-        >
+      <!-- Status Filter Toggle (Covered / Not Covered / Both) -->
+      <div class="flex items-center justify-between gap-2 mt-2">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          Status Filter
+        </span>
+        <select id="statusFilterSelect" onchange="setStatusMode(this.value)"
+          class="flex-1 max-w-[180px] px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          title="Filter map & list by coverage status">
           <option value="COVERED">Covered Only</option>
           <option value="BOTH">Both (Covered + Not)</option>
           <option value="UNCOVERED">Not Covered Only</option>
@@ -450,19 +354,24 @@
           Quick Zone Zooms
         </div>
         <div class="flex flex-wrap gap-1">
-          <button type="button" onclick="zoomPreset('full')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-semibold transition">
+          <button type="button" onclick="zoomPreset('full')"
+            class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-semibold transition">
             🗺️ Full Lemgo
           </button>
-          <button type="button" onclick="zoomPreset('altstadt')" class="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-semibold transition">
+          <button type="button" onclick="zoomPreset('altstadt')"
+            class="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-semibold transition">
             ☕ Altstadt / San Remo
           </button>
-          <button type="button" onclick="zoomPreset('west')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
+          <button type="button" onclick="zoomPreset('west')"
+            class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
             🌸 Lemgo-West
           </button>
-          <button type="button" onclick="zoomPreset('spiegelberg')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
+          <button type="button" onclick="zoomPreset('spiegelberg')"
+            class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
             🌲 Spiegelberg
           </button>
-          <button type="button" onclick="zoomPreset('laubke')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
+          <button type="button" onclick="zoomPreset('laubke')"
+            class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
             🏘️ Laubke Loop
           </button>
         </div>
@@ -470,39 +379,34 @@
 
       <!-- Street Search Bar -->
       <div class="mt-2 relative">
-        <input
-          id="streetSearchInput"
-          type="text"
-          placeholder="Search 77 covered streets..."
+        <input id="streetSearchInput" type="text" placeholder="Search covered streets..."
           oninput="handleSearch(this.value)"
-          class="w-full pl-7 pr-7 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-slate-800"
-        />
+          class="w-full pl-7 pr-7 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-slate-800" />
         <span class="absolute left-2.5 top-1.5 text-slate-400 text-xs">🔍</span>
-        <button
-          id="clearSearchBtn"
-          type="button"
-          onclick="clearSearch()"
-          class="hidden absolute right-2 top-1.5 text-slate-400 hover:text-slate-700 text-xs font-bold"
-        >
+        <button id="clearSearchBtn" type="button" onclick="clearSearch()"
+          class="hidden absolute right-2 top-1.5 text-slate-400 hover:text-slate-700 text-xs font-bold">
           ✕
         </button>
       </div>
     </div>
 
     <!-- List Header -->
-    <div class="px-3.5 py-1.5 bg-slate-100/90 border-b border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500 font-medium shrink-0">
+    <div
+      class="px-3.5 py-1.5 bg-slate-100/90 border-b border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500 font-medium shrink-0">
       <span id="visibleCountLabel">Showing 77 covered streets</span>
       <span id="apiSourceLabel" class="text-[10px] text-slate-500 font-semibold">Overpass OSM</span>
     </div>
 
     <!-- Scrollable Covered Streets List -->
-    <div id="streetListContainer" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-1 bg-white">
+    <div id="streetListContainer"
+      class="min-h-[220px] md:min-h-0 md:flex-1 md:overflow-y-auto custom-scroll p-2 space-y-1 bg-white">
       <!-- Populated dynamically -->
     </div>
   </aside>
 
   <!-- Floating Bottom-Right Legend -->
-  <div class="hidden sm:flex fixed bottom-4 right-4 z-[999] bg-slate-900/92 backdrop-blur-md text-white px-3.5 py-2 rounded-xl shadow-xl border border-slate-700/80 items-center gap-3.5 text-[11px] font-medium">
+  <div
+    class="hidden sm:flex fixed bottom-4 right-4 z-[999] bg-slate-900/92 backdrop-blur-md text-white px-3.5 py-2 rounded-xl shadow-xl border border-slate-700/80 items-center gap-3.5 text-[11px] font-medium">
     <div class="flex items-center gap-1.5">
       <span class="w-4 h-1.5 rounded-full bg-green-500 inline-block"></span>
       <span>Covered Road + Tick</span>
@@ -512,17 +416,15 @@
       <span>Not Covered Road</span>
     </div>
     <div class="flex items-center gap-1.5">
-      <span class="w-3.5 h-3.5 rounded-full bg-amber-500 border border-white inline-flex items-center justify-center text-[8px] font-bold">☕</span>
+      <span
+        class="w-3.5 h-3.5 rounded-full bg-amber-500 border border-white inline-flex items-center justify-center text-[8px] font-bold">☕</span>
       <span>Café San Remo</span>
     </div>
   </div>
 
   <!-- Leaflet JS -->
-  <script
-    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-    crossorigin=""
-  ></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
   <script>
     // =========================================================================
@@ -795,10 +697,10 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     };
 
     const SAN_REMO_HUB = {
-      lat: 52.02735,
-      lng: 8.90355,
+      lat: 52.02624,
+      lng: 8.90009,
       name: "Café San Remo Lemgo",
-      address: "Breite Straße 19, 32657 Lemgo"
+      address: "Mittelstraße 109, 32657 Lemgo"
     };
 
     // Fallback Lemgo coordinates for streets so markers & fallback segments stay accurate
@@ -985,9 +887,12 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         const c2 = cols[2] || "";
 
         // Skip header row if present
+        const c0Lower = c0.toLowerCase();
+        const c1Lower = c1.toLowerCase();
         if (
-          c0.toLowerCase().includes("area / district") ||
-          (c0.toLowerCase() === "street name" && c1.toLowerCase() === "status")
+          c0Lower.includes("area / district") ||
+          c1Lower === "street name" ||
+          (c0Lower === "street name" && c1Lower === "status")
         ) {
           continue;
         }
@@ -999,13 +904,15 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           continue;
         }
 
-        // Skip summary/total/metadata rows
+        // Skip summary/total/metadata/numeric KPI rows (e.g. "202,77,125")
         if (
-          c0.toLowerCase().startsWith("total") ||
-          c0.toLowerCase().startsWith("covered") ||
-          c0.toLowerCase().startsWith("not covered") ||
-          c0.toLowerCase().startsWith("coverage") ||
-          c0.toLowerCase().startsWith("axis")
+          c0Lower.startsWith("total") ||
+          c0Lower.startsWith("covered") ||
+          c0Lower.startsWith("not covered") ||
+          c0Lower.startsWith("coverage") ||
+          c0Lower.startsWith("axis") ||
+          c0Lower.startsWith("remaining") ||
+          /^\d+([.,]\d+)?%?$/.test(c0.trim())
         ) {
           continue;
         }
@@ -1046,7 +953,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           rowQuad = detectQuadrantFromText(c3, currentQuadrant);
         }
 
-        if (!streetName) continue;
+        if (!streetName || /^\d+([.,]\d+)?%?$/.test(streetName.trim())) continue;
 
         const normKey = normalizeStreetName(streetName);
         if (!normKey || seenNormalized.has(normKey)) continue;
@@ -1111,8 +1018,8 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     let isSyncInFlight = false;
     let autoSyncTimerId = null;
     let map;
-    let voyagerLayer;
     let osmLayer;
+    let sanRemoMarker = null;
     let axesLayerGroup;
     let coveredRoadsLayerGroup;
     let coveredTicksLayerGroup;
@@ -1138,22 +1045,13 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
       L.control.zoom({ position: "topright" }).addTo(map);
 
-      voyagerLayer = L.tileLayer(
-        "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-        {
-          maxZoom: 19,
-          subdomains: "abcd",
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a> · Exact Road Geometry'
-        }
-      ).addTo(map);
-
       osmLayer = L.tileLayer(
         "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
         {
           maxZoom: 19,
           attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Exact Road Geometry'
         }
-      );
+      ).addTo(map);
 
       axesLayerGroup = L.layerGroup().addTo(map);
       coveredRoadsLayerGroup = L.layerGroup().addTo(map);
@@ -1162,6 +1060,15 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
       drawAxesAndSanRemoHub();
       loadSavedSyncSettings();
+
+      // Start collapsed on mobile so the map is immediately visible, open on desktop
+      const isDesktop = window.innerWidth >= 768;
+      setSidebarState(isDesktop);
+      if (!isDesktop) {
+        syncDrawerOpen = false;
+        document.getElementById("syncDrawerBody").classList.add("hidden");
+        document.getElementById("syncDrawerArrow").textContent = "▸";
+      }
 
       // Load embedded default CSV immediately as instant fallback so streets render right away
       ALL_STREETS = parseTrackerCsv(EMBEDDED_DEFAULT_CSV);
@@ -1229,10 +1136,6 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       syncDrawerOpen = !syncDrawerOpen;
       document.getElementById("syncDrawerBody").classList.toggle("hidden", !syncDrawerOpen);
       document.getElementById("syncDrawerArrow").textContent = syncDrawerOpen ? "▾" : "▸";
-    }
-
-    function togglePasteCsvBox() {
-      document.getElementById("pasteCsvBox").classList.toggle("hidden");
     }
 
     function setSyncStatus(text, isError = false) {
@@ -1321,28 +1224,6 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       }
     }
 
-    function handleCsvFileUpload(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const text = e.target && e.target.result ? String(e.target.result) : "";
-        applyNewCsvDataset(text, `Uploaded CSV (${file.name})`);
-      };
-      reader.readAsText(file, "UTF-8");
-      event.target.value = "";
-    }
-
-    function applyPastedCsv() {
-      const raw = document.getElementById("rawCsvTextarea").value;
-      if (!raw.trim()) {
-        setSyncStatus("Paste CSV text first", true);
-        return;
-      }
-      applyNewCsvDataset(raw, "Pasted CSV Data");
-    }
-
     function resetToDefaultCsv() {
       ALL_STREETS = parseTrackerCsv(EMBEDDED_DEFAULT_CSV);
       lastAppliedCsvText = EMBEDDED_DEFAULT_CSV;
@@ -1384,25 +1265,8 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     }
 
     // =========================================================================
-    // 7. BASE MAP LAYERS, QUADRANT AXES & CAFÉ SAN REMO HUB
+    // 7. QUADRANT AXES & CAFÉ SAN REMO HUB
     // =========================================================================
-    function setBaseLayer(type) {
-      const voyagerBtn = document.getElementById("tileVoyagerBtn");
-      const osmBtn = document.getElementById("tileOsmBtn");
-
-      if (type === "voyager") {
-        if (map.hasLayer(osmLayer)) map.removeLayer(osmLayer);
-        if (!map.hasLayer(voyagerLayer)) voyagerLayer.addTo(map);
-        voyagerBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm transition";
-        osmBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition";
-      } else {
-        if (map.hasLayer(voyagerLayer)) map.removeLayer(voyagerLayer);
-        if (!map.hasLayer(osmLayer)) osmLayer.addTo(map);
-        osmBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm transition";
-        voyagerBtn.className = "px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition";
-      }
-    }
-
     function toggleAxes() {
       axesVisible = !axesVisible;
       const btn = document.getElementById("toggleAxesBtn");
@@ -1495,7 +1359,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         popupAnchor: [0, -14]
       });
 
-      L.marker([SAN_REMO_HUB.lat, SAN_REMO_HUB.lng], { icon: hubIcon, zIndexOffset: 950 })
+      sanRemoMarker = L.marker([SAN_REMO_HUB.lat, SAN_REMO_HUB.lng], { icon: hubIcon, zIndexOffset: 950 })
         .addTo(map)
         .bindPopup(`
           <div class="min-w-[215px]">
@@ -1505,7 +1369,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
             <div class="text-sm font-extrabold text-slate-900 mt-1">${SAN_REMO_HUB.name}</div>
             <div class="text-xs text-slate-600 mt-0.5">${SAN_REMO_HUB.address}</div>
             <a
-              href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Café San Remo Breite Straße 19 Lemgo")}"
+              href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Café San Remo Mittelstraße 109 32657 Lemgo")}"
               target="_blank"
               rel="noopener noreferrer"
               class="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline"
@@ -1577,6 +1441,10 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         (
           way["highway"]["name"](${LEMGO_BBOX});
           way["place"="square"]["name"](${LEMGO_BBOX});
+          node["name"~"San Remo",i](${LEMGO_BBOX});
+          way["name"~"San Remo",i](${LEMGO_BBOX});
+          node["addr:street"="Mittelstraße"]["addr:housenumber"="109"](${LEMGO_BBOX});
+          way["addr:street"="Mittelstraße"]["addr:housenumber"="109"](${LEMGO_BBOX});
         );
         out geom;
       `;
@@ -1611,19 +1479,49 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
       if (osmData) {
         osmWaysByNormName.clear();
+        let sanRemoExact = null;
+        let mittel109Fallback = null;
+
         osmData.elements.forEach((el) => {
-          if (!el.tags || !el.tags.name || !Array.isArray(el.geometry) || el.geometry.length < 2) return;
-          const norm = normalizeStreetName(el.tags.name);
+          const tags = el.tags || {};
+
+          // Check for Café San Remo or Mittelstraße 109 exact OSM location
+          const isSanRemo = tags.name && /san\s*remo/i.test(tags.name);
+          const isMittel109 = tags["addr:street"] === "Mittelstraße" && tags["addr:housenumber"] === "109";
+          if (isSanRemo || isMittel109) {
+            let pt = null;
+            if (typeof el.lat === "number" && typeof el.lon === "number") {
+              pt = [el.lat, el.lon];
+            } else if (Array.isArray(el.geometry) && el.geometry.length > 0) {
+              const sum = el.geometry.reduce((acc, g) => [acc[0] + g.lat, acc[1] + g.lon], [0, 0]);
+              pt = [sum[0] / el.geometry.length, sum[1] / el.geometry.length];
+            }
+            if (pt) {
+              if (isSanRemo) sanRemoExact = pt;
+              else if (!mittel109Fallback) mittel109Fallback = pt;
+            }
+          }
+
+          if ((!tags.highway && tags.place !== "square") || !tags.name || !Array.isArray(el.geometry) || el.geometry.length < 2) return;
+          const norm = normalizeStreetName(tags.name);
           const coords = el.geometry.map((pt) => [pt.lat, pt.lon]);
           if (!osmWaysByNormName.has(norm)) {
             osmWaysByNormName.set(norm, []);
           }
           osmWaysByNormName.get(norm).push({
-            rawName: el.tags.name,
-            highway: el.tags.highway || "road",
+            rawName: tags.name,
+            highway: tags.highway || "road",
             coords
           });
         });
+
+        const hubCoords = sanRemoExact || mittel109Fallback;
+        if (hubCoords && sanRemoMarker) {
+          SAN_REMO_HUB.lat = hubCoords[0];
+          SAN_REMO_HUB.lng = hubCoords[1];
+          sanRemoMarker.setLatLng(hubCoords);
+        }
+
         osmDataLoaded = true;
         apiSourceLabel.textContent = `✓ ${usedEndpoint}`;
         bannerText.textContent = "Real OSM Road Geometries Active";
@@ -1770,18 +1668,18 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         ways.forEach((coords) => {
           const style = isCovered
             ? {
-                color: "#16a34a",
-                weight: 6,
-                opacity: 0.85,
-                lineCap: "round",
-                lineJoin: "round"
-              }
+              color: "#16a34a",
+              weight: 6,
+              opacity: 0.85,
+              lineCap: "round",
+              lineJoin: "round"
+            }
             : {
-                color: "#ef4444",
-                weight: 3.5,
-                dashArray: "6, 6",
-                opacity: 0.72
-              };
+              color: "#ef4444",
+              weight: 3.5,
+              dashArray: "6, 6",
+              opacity: 0.72
+            };
 
           const line = L.polyline(coords, style).bindPopup(popupHtml);
 
@@ -1804,19 +1702,19 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         const midpoint = computeExactRoadMidpoint(ways);
         const icon = isCovered
           ? L.divIcon({
-              className: "exact-tick-wrapper",
-              html: `<div class="exact-tick" title="${street.name} (${street.quadrant} · Covered)">✓</div>`,
-              iconSize: [20, 20],
-              iconAnchor: [10, 10],
-              popupAnchor: [0, -11]
-            })
+            className: "exact-tick-wrapper",
+            html: `<div class="exact-tick" title="${street.name} (${street.quadrant} · Covered)">✓</div>`,
+            iconSize: [20, 20],
+            iconAnchor: [10, 10],
+            popupAnchor: [0, -11]
+          })
           : L.divIcon({
-              className: "exact-tick-wrapper",
-              html: `<div class="uncovered-dot" title="${street.name} (${street.quadrant} · Not Covered)"></div>`,
-              iconSize: [12, 12],
-              iconAnchor: [6, 6],
-              popupAnchor: [0, -8]
-            });
+            className: "exact-tick-wrapper",
+            html: `<div class="uncovered-dot" title="${street.name} (${street.quadrant} · Not Covered)"></div>`,
+            iconSize: [12, 12],
+            iconAnchor: [6, 6],
+            popupAnchor: [0, -8]
+          });
 
         const targetMarkerGroup = isCovered ? coveredTicksLayerGroup : uncoveredRoadsLayerGroup;
         const marker = L.marker(midpoint, {
@@ -1953,15 +1851,6 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     function setQuadrantFilter(quad) {
       activeQuadrant = activeQuadrant === quad && quad !== "ALL" ? "ALL" : quad;
 
-      document.querySelectorAll(".qtab-pill").forEach((btn) => {
-        const isMatch = btn.getAttribute("data-qtab") === activeQuadrant;
-        if (isMatch) {
-          btn.className = "qtab-pill px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-600 text-white shadow-sm";
-        } else {
-          btn.className = "qtab-pill px-2 py-1 rounded-lg text-[10px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100";
-        }
-      });
-
       document.querySelectorAll(".quad-card").forEach((card) => {
         const isMatch = card.getAttribute("data-q") === activeQuadrant;
         card.classList.toggle("ring-2", isMatch);
@@ -2001,7 +1890,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           map.flyTo([MIDPOINT.lat, MIDPOINT.lng], 14);
         }
       } else if (zone === "altstadt") {
-        map.flyTo([52.0274, 8.9035], 16, { duration: 0.7 });
+        map.flyTo([SAN_REMO_HUB.lat, SAN_REMO_HUB.lng], 17, { duration: 0.7 });
       } else if (zone === "west") {
         map.flyTo([52.0338, 8.8885], 15, { duration: 0.7 });
       } else if (zone === "spiegelberg") {
@@ -2042,14 +1931,18 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     function setSidebarState(open) {
       sidebarOpen = open;
       const panel = document.getElementById("sidebarPanel");
+      const toggleBtn = document.getElementById("mobileToggleBtn");
       if (open) {
         panel.classList.remove("-translate-x-[115%]");
+        toggleBtn.classList.add("hidden");
       } else {
         panel.classList.add("-translate-x-[115%]");
+        toggleBtn.classList.remove("hidden");
       }
     }
 
     window.addEventListener("load", initMap);
   </script>
 </body>
+
 </html>
