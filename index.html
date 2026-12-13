@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Weihnachtsmarkt Lemgo – Exact OSM Street Coverage Map</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2322c55e'/%3E%3Cstop offset='100%25' stop-color='%2315803d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 10c-9.9 0-18 8.1-18 18 0 13.5 18 28 18 28s18-14.5 18-28c0-9.9-8.1-18-18-18z' fill='%23ffffff'/%3E%3Cpath d='M25 28l5 5 10-10' fill='none' stroke='%2315803d' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -159,6 +160,27 @@
     .leaflet-popup-content {
       margin: 12px 14px !important;
     }
+
+    /* Clean Screenshot & Print Mode */
+    body.clean-view #mapToolbar,
+    body.clean-view #sidebarPanel,
+    body.clean-view #mobileToggleBtn,
+    body.clean-view #mapLegend,
+    body.clean-view .leaflet-control-zoom {
+      display: none !important;
+    }
+
+    @media print {
+      #mapToolbar,
+      #sidebarPanel,
+      #mobileToggleBtn,
+      #mapLegend,
+      #exitCleanViewBtn,
+      #syncDiffToast,
+      .leaflet-control-zoom {
+        display: none !important;
+      }
+    }
   </style>
 </head>
 
@@ -168,7 +190,7 @@
   <div id="map"></div>
 
   <!-- Map Controls: Bottom bar on mobile, Top-Right on desktop -->
-  <div
+  <div id="mapToolbar"
     class="fixed bottom-3 left-3 right-3 sm:bottom-auto sm:top-3 sm:left-auto sm:right-14 z-[998] flex flex-wrap items-center justify-center sm:justify-end gap-1.5 pointer-events-none">
     <button id="snapRoadsBtn" type="button" onclick="retryOverpassSnap()"
       class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-800 shadow-lg border border-slate-200 hover:bg-slate-100 transition disabled:opacity-75 disabled:cursor-wait"
@@ -176,11 +198,35 @@
       ↻ Snap Roads
     </button>
 
+    <button id="toggleTicksBtn" type="button" onclick="toggleTicks()"
+      class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 text-white shadow-lg border border-emerald-500 hover:bg-emerald-500 transition"
+      title="Show/Hide green checkmark pins on covered streets">
+      ✓ Ticks: ON
+    </button>
+
     <button id="toggleAxesBtn" type="button" onclick="toggleAxes()"
       class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500 text-slate-950 shadow-lg border border-amber-300 hover:bg-amber-400 transition"
       title="Show/Hide Mittelstraße × Haferstraße–Kramerstraße dividing axes">
       ✚ Axes: ON
     </button>
+
+    <button id="cleanViewBtn" type="button" onclick="toggleCleanView(true)"
+      class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900/90 text-white shadow-lg border border-slate-700 hover:bg-slate-800 transition"
+      title="Hide UI controls for a clean screenshot or print view">
+      📷 Clean View
+    </button>
+  </div>
+
+  <!-- Exit Clean View Pill -->
+  <button id="exitCleanViewBtn" type="button" onclick="toggleCleanView(false)"
+    class="hidden fixed top-3 right-3 z-[1050] px-3 py-1.5 rounded-xl text-[11px] font-bold bg-slate-900/85 hover:bg-slate-900 text-white shadow-lg border border-slate-700 backdrop-blur-md transition"
+    title="Restore map controls (Esc)">
+    ✕ Exit Clean View
+  </button>
+
+  <!-- Live Sync Diff Toast -->
+  <div id="syncDiffToast"
+    class="fixed top-14 sm:top-4 left-1/2 -translate-x-1/2 -translate-y-2 opacity-0 pointer-events-none z-[1050] px-3.5 py-2 rounded-xl bg-slate-900/95 text-white text-xs font-bold shadow-xl border border-emerald-500/60 backdrop-blur-md transition-all duration-300 whitespace-nowrap">
   </div>
 
   <!-- Floating Re-open Sidebar Button (Desktop + Mobile when panel is closed) -->
@@ -405,7 +451,7 @@
   </aside>
 
   <!-- Floating Bottom-Right Legend -->
-  <div
+  <div id="mapLegend"
     class="hidden sm:flex fixed bottom-4 right-4 z-[999] bg-slate-900/92 backdrop-blur-md text-white px-3.5 py-2 rounded-xl shadow-xl border border-slate-700/80 items-center gap-3.5 text-[11px] font-medium">
     <div class="flex items-center gap-1.5">
       <span class="w-4 h-1.5 rounded-full bg-green-500 inline-block"></span>
@@ -1025,10 +1071,14 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     const DEFAULT_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/1MXmNxCUPi9AzZVaCqFIg1x0DW7H7lN8CH8pnrVoQA4E/export?format=csv";
     const STORAGE_URL_KEY = "lemgo_flyer_sheet_csv_url";
     const STORAGE_AUTOSYNC_KEY = "lemgo_flyer_autosync_enabled";
+    const STORAGE_OSM_CACHE_KEY = "lemgo_osm_ways_cache_v1";
+    const OSM_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
     const AUTO_SYNC_INTERVAL_MS = 30000;
 
     let ALL_STREETS = [];
     let lastAppliedCsvText = EMBEDDED_DEFAULT_CSV;
+    let hasCompletedInitialLiveSync = false;
+    let diffToastTimerId = null;
     let isSyncInFlight = false;
     let autoSyncTimerId = null;
     let map;
@@ -1040,6 +1090,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     let uncoveredRoadsLayerGroup;
 
     let axesVisible = true;
+    let ticksVisible = true;
     let activeQuadrant = "ALL";
     let statusMode = "COVERED"; // "COVERED", "BOTH", "UNCOVERED"
     let searchQuery = "";
@@ -1100,9 +1151,19 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
       startAutoSyncPolling();
 
-      // Fetch real road polylines from Overpass API
-      fetchRealOsmStreets(false).then(() => {
+      // Load cached Overpass OSM road geometries immediately if available, else fetch from Overpass
+      if (loadOsmCache()) {
         zoomPreset("full");
+      } else {
+        fetchRealOsmStreets(false).then(() => {
+          zoomPreset("full");
+        });
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && document.body.classList.contains("clean-view")) {
+          toggleCleanView(false);
+        }
       });
     }
 
@@ -1160,6 +1221,19 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         : "text-[10px] font-semibold text-emerald-700";
     }
 
+    function showDiffToast(message) {
+      const toast = document.getElementById("syncDiffToast");
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove("opacity-0", "-translate-y-2");
+      toast.classList.add("opacity-100", "translate-y-0");
+      if (diffToastTimerId) clearTimeout(diffToastTimerId);
+      diffToastTimerId = setTimeout(() => {
+        toast.classList.remove("opacity-100", "translate-y-0");
+        toast.classList.add("opacity-0", "-translate-y-2");
+      }, 4000);
+    }
+
     // =========================================================================
     // 5. APPLY NEW CSV DATA (GOOGLE SHEET URL, FILE UPLOAD, PASTE, OR RESET)
     // =========================================================================
@@ -1169,6 +1243,9 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         setSyncStatus("No valid street rows found in CSV", true);
         return false;
       }
+
+      const prevCovered = ALL_STREETS.filter((s) => s.status === "Covered").length;
+      const nextCovered = parsed.filter((s) => s.status === "Covered").length;
 
       ALL_STREETS = parsed;
       lastAppliedCsvText = csvText;
@@ -1182,6 +1259,21 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       updateKpiDashboard();
       renderMapLayers();
       renderSidebarList();
+
+      if (hasCompletedInitialLiveSync && sourceLabel === "Live Google Sheet CSV") {
+        const diff = nextCovered - prevCovered;
+        if (diff > 0) {
+          showDiffToast(`✓ Updated: +${diff} covered street${diff === 1 ? "" : "s"} (${nextCovered} / ${ALL_STREETS.length})`);
+        } else if (diff < 0) {
+          showDiffToast(`Updated: ${diff} covered street${diff === -1 ? "" : "s"} (${nextCovered} / ${ALL_STREETS.length})`);
+        } else {
+          showDiffToast(`✓ Sheet synced (${nextCovered} / ${ALL_STREETS.length} covered)`);
+        }
+      }
+      if (sourceLabel === "Live Google Sheet CSV") {
+        hasCompletedInitialLiveSync = true;
+      }
+
       return true;
     }
 
@@ -1223,6 +1315,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
         if (csvText.trim() === lastAppliedCsvText.trim()) {
+          hasCompletedInitialLiveSync = true;
           setSyncStatus(`Live synced @ ${nowTime}`);
           return;
         }
@@ -1269,6 +1362,14 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       document.getElementById("mobileKpiLabel").textContent = `Streets (${covered} / ${total})`;
       document.getElementById("streetSearchInput").placeholder = `Search ${covered} covered streets...`;
 
+      const matchedCovered = coveredList.filter((s) => s.matchedSource === "OSM Overpass").length;
+      const osmCounterEl = document.getElementById("osmMatchCounter");
+      if (osmCounterEl) {
+        osmCounterEl.textContent = osmDataLoaded
+          ? `${matchedCovered} / ${covered} covered roads snapped to Overpass OSM`
+          : `Snapping ${covered} covered roads to Overpass OSM...`;
+      }
+
       ["Q1", "Q2", "Q3", "Q4"].forEach((q) => {
         const qAll = ALL_STREETS.filter((s) => s.quadrant === q).length;
         const qCov = ALL_STREETS.filter((s) => s.quadrant === q && s.status === "Covered").length;
@@ -1282,6 +1383,31 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     // =========================================================================
     // 7. QUADRANT AXES & CAFÉ SAN REMO HUB
     // =========================================================================
+    function toggleCleanView(enable) {
+      document.body.classList.toggle("clean-view", enable);
+      const exitBtn = document.getElementById("exitCleanViewBtn");
+      if (exitBtn) {
+        exitBtn.classList.toggle("hidden", !enable);
+      }
+      if (map) {
+        setTimeout(() => map.invalidateSize(), 50);
+      }
+    }
+
+    function toggleTicks() {
+      ticksVisible = !ticksVisible;
+      const btn = document.getElementById("toggleTicksBtn");
+      if (ticksVisible) {
+        coveredTicksLayerGroup.addTo(map);
+        btn.className = "pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 text-white shadow-lg border border-emerald-500 hover:bg-emerald-500 transition";
+        btn.textContent = "✓ Ticks: ON";
+      } else {
+        map.removeLayer(coveredTicksLayerGroup);
+        btn.className = "pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-700 shadow-lg border border-slate-200 hover:bg-slate-100 transition";
+        btn.textContent = "✓ Ticks: OFF";
+      }
+    }
+
     function toggleAxes() {
       axesVisible = !axesVisible;
       const btn = document.getElementById("toggleAxesBtn");
@@ -1444,6 +1570,48 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         `${osmMatchedCount} / ${coveredCount} covered roads snapped to Overpass OSM`;
     }
 
+    function saveOsmCache(hubCoords) {
+      try {
+        const payload = {
+          ts: Date.now(),
+          hub: hubCoords || null,
+          ways: Array.from(osmWaysByNormName.entries())
+        };
+        localStorage.setItem(STORAGE_OSM_CACHE_KEY, JSON.stringify(payload));
+      } catch (e) {
+        // Ignore storage quota / privacy restrictions
+      }
+    }
+
+    function loadOsmCache() {
+      try {
+        const raw = localStorage.getItem(STORAGE_OSM_CACHE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.ts || Date.now() - parsed.ts > OSM_CACHE_TTL_MS) return false;
+        if (!Array.isArray(parsed.ways) || parsed.ways.length === 0) return false;
+
+        osmWaysByNormName = new Map(parsed.ways);
+        if (Array.isArray(parsed.hub) && parsed.hub.length === 2 && sanRemoMarker) {
+          SAN_REMO_HUB.lat = parsed.hub[0];
+          SAN_REMO_HUB.lng = parsed.hub[1];
+          sanRemoMarker.setLatLng(parsed.hub);
+        }
+
+        osmDataLoaded = true;
+        document.getElementById("apiSourceLabel").textContent = "✓ Cached OSM";
+        document.getElementById("overpassBannerText").textContent = "Cached OSM Road Geometries Active";
+        document.getElementById("livePulseDot").className = "w-2 h-2 rounded-full bg-emerald-400";
+
+        attachOsmGeometriesToStreets();
+        renderMapLayers();
+        renderSidebarList();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     let isOverpassInFlight = false;
 
     async function fetchRealOsmStreets(refitAfter = true) {
@@ -1552,6 +1720,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         osmDataLoaded = true;
         apiSourceLabel.textContent = `✓ ${usedEndpoint}`;
         bannerText.textContent = "Real OSM Road Geometries Active";
+        saveOsmCache(hubCoords);
       } else {
         apiSourceLabel.textContent = "Fallback Active";
         bannerText.textContent = "Using Lemgo Fallback Coords (Overpass busy)";
@@ -1881,7 +2050,12 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       }
 
       setTimeout(() => {
-        entry.marker.openPopup();
+        if (entry.street.status === "Covered" && !ticksVisible) {
+          const popupContent = entry.marker.getPopup()?.getContent();
+          if (popupContent) L.popup().setLatLng(entry.midpoint).setContent(popupContent).openOn(map);
+        } else {
+          entry.marker.openPopup();
+        }
       }, 320);
     }
 
