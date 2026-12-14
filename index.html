@@ -115,6 +115,33 @@
       box-shadow: 0 2px 6px rgba(239, 68, 68, 0.45);
     }
 
+    /* No Residence Street Marker */
+    .no-residence-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #facc15 0%, #ca8a04 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(202, 138, 4, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease;
+    }
+
+    .no-residence-dot::after {
+      content: "";
+      width: 10px;
+      height: 2px;
+      background: #ffffff;
+      border-radius: 9999px;
+      transform: rotate(-45deg);
+    }
+
+    .no-residence-dot:hover {
+      transform: scale(1.25);
+    }
+
     /* Quadrant Floating Badges */
     .quadrant-badge {
       background: rgba(15, 23, 42, 0.84);
@@ -264,7 +291,7 @@
 
       <!-- Dynamic KPI Metric Strip -->
       <div class="mt-2.5 bg-white/10 rounded-xl p-2.5 border border-white/10">
-        <div class="grid grid-cols-3 gap-2 text-center pb-2 border-b border-white/10">
+        <div class="grid grid-cols-4 gap-1.5 text-center pb-2 border-b border-white/10">
           <div>
             <div class="text-[10px] uppercase tracking-wider text-slate-300 font-semibold">Total</div>
             <div id="kpiTotal" class="text-base font-extrabold text-white">202</div>
@@ -276,6 +303,10 @@
           <div>
             <div class="text-[10px] uppercase tracking-wider text-rose-300 font-semibold">Remaining</div>
             <div id="kpiUncovered" class="text-base font-extrabold text-rose-300">125</div>
+          </div>
+          <div title="Excluded from Total, Remaining &amp; Coverage %">
+            <div class="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">No Res</div>
+            <div id="kpiNoRes" class="text-base font-extrabold text-amber-300">0</div>
           </div>
         </div>
         <div class="flex items-center justify-between text-[11px] mt-2">
@@ -389,8 +420,10 @@
           class="flex-1 max-w-[180px] px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
           title="Filter map & list by coverage status">
           <option value="COVERED">Covered Only</option>
-          <option value="BOTH">Both (Covered + Not)</option>
+          <option value="BOTH">Covered + Not Covered</option>
           <option value="UNCOVERED">Not Covered Only</option>
+          <option value="NO_RESIDENCE">No Residence Only</option>
+          <option value="ALL">All Streets</option>
         </select>
       </div>
 
@@ -460,6 +493,10 @@
     <div class="flex items-center gap-1.5">
       <span class="w-4 h-0.5 border-t-2 border-dashed border-rose-400 inline-block"></span>
       <span>Not Covered Road</span>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <span class="w-4 h-0.5 border-t-[3px] border-dotted border-amber-400 inline-block"></span>
+      <span>No Residence</span>
     </div>
     <div class="flex items-center gap-1.5">
       <span
@@ -812,6 +849,19 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       ) {
         return "Covered";
       }
+      if (
+        val === "no residence" ||
+        val === "no residential" ||
+        val === "non-residential" ||
+        val === "non residential" ||
+        val === "no houses" ||
+        val === "no-residence" ||
+        val === "skip" ||
+        val === "commercial" ||
+        val === "industrial"
+      ) {
+        return "No Residence";
+      }
       return "Not Covered";
     }
 
@@ -906,8 +956,8 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         const status = normalizeStatus(statusRaw);
         if (seenByNorm.has(normKey)) {
           const existing = seenByNorm.get(normKey);
-          if (existing.status !== "Covered" && status === "Covered") {
-            existing.status = "Covered";
+          if (existing.status !== "Covered" && (status === "Covered" || (existing.status === "Not Covered" && status === "No Residence"))) {
+            existing.status = status;
           }
           continue;
         }
@@ -982,6 +1032,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     let coveredRoadsLayerGroup;
     let coveredTicksLayerGroup;
     let uncoveredRoadsLayerGroup;
+    let noResidenceRoadsLayerGroup;
 
     let axesVisible = true;
     let ticksVisible = true;
@@ -1016,6 +1067,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       coveredRoadsLayerGroup = L.layerGroup().addTo(map);
       coveredTicksLayerGroup = L.layerGroup().addTo(map);
       uncoveredRoadsLayerGroup = L.layerGroup();
+      noResidenceRoadsLayerGroup = L.layerGroup();
 
       drawAxesAndSanRemoHub();
       loadSavedSyncSettings();
@@ -1242,18 +1294,21 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     // 6. DYNAMIC KPI COUNTERS & QUADRANT STATS
     // =========================================================================
     function updateKpiDashboard() {
-      const total = ALL_STREETS.length;
       const coveredList = ALL_STREETS.filter((s) => s.status === "Covered");
+      const noResList = ALL_STREETS.filter((s) => s.status === "No Residence");
       const covered = coveredList.length;
-      const uncovered = total - covered;
-      const pct = total > 0 ? ((covered / total) * 100).toFixed(1) : "0.0";
+      const noResidence = noResList.length;
+      const deliverableTotal = ALL_STREETS.length - noResidence;
+      const uncovered = deliverableTotal - covered;
+      const pct = deliverableTotal > 0 ? ((covered / deliverableTotal) * 100).toFixed(1) : "0.0";
 
-      document.getElementById("kpiTotal").textContent = String(total);
+      document.getElementById("kpiTotal").textContent = String(deliverableTotal);
       document.getElementById("kpiCovered").textContent = String(covered);
       document.getElementById("kpiUncovered").textContent = String(uncovered);
+      document.getElementById("kpiNoRes").textContent = String(noResidence);
       document.getElementById("kpiPercent").textContent = `${pct}%`;
       document.getElementById("kpiBar").style.width = `${Math.min(100, parseFloat(pct))}%`;
-      document.getElementById("mobileKpiLabel").textContent = `Streets (${covered} / ${total})`;
+      document.getElementById("mobileKpiLabel").textContent = `Streets (${covered} / ${deliverableTotal})`;
       document.getElementById("streetSearchInput").placeholder = `Search ${covered} covered streets...`;
 
       const matchedCovered = coveredList.filter((s) => s.matchedSource === "OSM Overpass").length;
@@ -1265,7 +1320,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       }
 
       ["Q1", "Q2", "Q3", "Q4"].forEach((q) => {
-        const qAll = ALL_STREETS.filter((s) => s.quadrant === q).length;
+        const qAll = ALL_STREETS.filter((s) => s.quadrant === q && s.status !== "No Residence").length;
         const qCov = ALL_STREETS.filter((s) => s.quadrant === q && s.status === "Covered").length;
         const el = document.getElementById(`${q.toLowerCase()}CountText`);
         if (el) {
@@ -1701,9 +1756,11 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       return ALL_STREETS.filter((street) => {
         const matchesQuad = activeQuadrant === "ALL" || street.quadrant === activeQuadrant;
         const matchesStatus =
-          statusMode === "BOTH" ||
+          statusMode === "ALL" ||
+          (statusMode === "BOTH" && (street.status === "Covered" || street.status === "Not Covered")) ||
           (statusMode === "COVERED" && street.status === "Covered") ||
-          (statusMode === "UNCOVERED" && street.status === "Not Covered");
+          (statusMode === "UNCOVERED" && street.status === "Not Covered") ||
+          (statusMode === "NO_RESIDENCE" && street.status === "No Residence");
 
         const matchesQuery =
           !q ||
@@ -1721,20 +1778,25 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       coveredRoadsLayerGroup.clearLayers();
       coveredTicksLayerGroup.clearLayers();
       uncoveredRoadsLayerGroup.clearLayers();
+      noResidenceRoadsLayerGroup.clearLayers();
       renderedStreetMap.clear();
 
       const filtered = getFilteredStreets();
       let hasAnyUncoveredVisible = false;
+      let hasAnyNoResVisible = false;
 
       filtered.forEach((street) => {
         if (!street.ways || street.ways.length === 0) return;
         const ways = street.ways;
 
         const isCovered = street.status === "Covered";
+        const isNoRes = street.status === "No Residence";
         const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(street.name + ", 32657 Lemgo")}`;
         const statusBadge = isCovered
           ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ COVERED</span>`
-          : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">● NOT COVERED</span>`;
+          : isNoRes
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⊘ NO RESIDENCE</span>`
+            : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">● NOT COVERED</span>`;
 
         const popupHtml = `
           <div class="min-w-[220px]">
@@ -1745,7 +1807,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
             <div class="text-sm font-extrabold text-slate-900 mt-1.5">${street.name}</div>
             <div class="text-xs text-slate-600 mt-0.5">${street.quadName}</div>
             <div class="text-[11px] text-slate-500 mt-1 pb-1.5 border-b border-slate-100">
-              District: <span class="font-medium text-slate-700">${street.district}</span> · <span>${street.matchedSource || "Fallback"}</span>
+              District: <span class="font-medium text-slate-700">${street.district}</span> · <span>${street.matchedSource || "OSM Overpass"}</span>
             </div>
             <a
               href="${gmapsUrl}"
@@ -1760,9 +1822,14 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
         const polylines = [];
         const combinedBounds = L.latLngBounds([]);
-        const targetRoadGroup = isCovered ? coveredRoadsLayerGroup : uncoveredRoadsLayerGroup;
+        const targetRoadGroup = isCovered
+          ? coveredRoadsLayerGroup
+          : isNoRes
+            ? noResidenceRoadsLayerGroup
+            : uncoveredRoadsLayerGroup;
 
-        if (!isCovered) hasAnyUncoveredVisible = true;
+        if (!isCovered && !isNoRes) hasAnyUncoveredVisible = true;
+        if (isNoRes) hasAnyNoResVisible = true;
 
         ways.forEach((coords) => {
           const style = isCovered
@@ -1773,12 +1840,20 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
               lineCap: "round",
               lineJoin: "round"
             }
-            : {
-              color: "#ef4444",
-              weight: 3.5,
-              dashArray: "6, 6",
-              opacity: 0.72
-            };
+            : isNoRes
+              ? {
+                color: "#eab308",
+                weight: 4.5,
+                dashArray: "2, 8",
+                opacity: 0.9,
+                lineCap: "round"
+              }
+              : {
+                color: "#ef4444",
+                weight: 3.5,
+                dashArray: "6, 6",
+                opacity: 0.72
+              };
 
           const line = L.polyline(coords, style).bindPopup(popupHtml);
 
@@ -1807,15 +1882,27 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
             iconAnchor: [10, 10],
             popupAnchor: [0, -11]
           })
-          : L.divIcon({
-            className: "exact-tick-wrapper",
-            html: `<div class="uncovered-dot" title="${street.name} (${street.quadrant} · Not Covered)"></div>`,
-            iconSize: [12, 12],
-            iconAnchor: [6, 6],
-            popupAnchor: [0, -8]
-          });
+          : isNoRes
+            ? L.divIcon({
+              className: "exact-tick-wrapper",
+              html: `<div class="no-residence-dot" title="${street.name} (${street.quadrant} · No Residence)"></div>`,
+              iconSize: [18, 18],
+              iconAnchor: [9, 9],
+              popupAnchor: [0, -10]
+            })
+            : L.divIcon({
+              className: "exact-tick-wrapper",
+              html: `<div class="uncovered-dot" title="${street.name} (${street.quadrant} · Not Covered)"></div>`,
+              iconSize: [12, 12],
+              iconAnchor: [6, 6],
+              popupAnchor: [0, -8]
+            });
 
-        const targetMarkerGroup = isCovered ? coveredTicksLayerGroup : uncoveredRoadsLayerGroup;
+        const targetMarkerGroup = isCovered
+          ? coveredTicksLayerGroup
+          : isNoRes
+            ? noResidenceRoadsLayerGroup
+            : uncoveredRoadsLayerGroup;
         const marker = L.marker(midpoint, {
           icon,
           title: `${street.name} (${street.quadrant} · ${street.status})`
@@ -1827,6 +1914,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           street,
           polylines,
           marker,
+          popupHtml,
           midpoint,
           bounds: combinedBounds
         });
@@ -1836,6 +1924,12 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         if (!map.hasLayer(uncoveredRoadsLayerGroup)) uncoveredRoadsLayerGroup.addTo(map);
       } else {
         if (map.hasLayer(uncoveredRoadsLayerGroup)) map.removeLayer(uncoveredRoadsLayerGroup);
+      }
+
+      if (hasAnyNoResVisible) {
+        if (!map.hasLayer(noResidenceRoadsLayerGroup)) noResidenceRoadsLayerGroup.addTo(map);
+      } else {
+        if (map.hasLayer(noResidenceRoadsLayerGroup)) map.removeLayer(noResidenceRoadsLayerGroup);
       }
     }
 
@@ -1872,9 +1966,17 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       container.innerHTML = filtered
         .map((street, idx) => {
           const isCovered = street.status === "Covered";
+          const isNoRes = street.status === "No Residence";
           const badgeIconClass = isCovered
             ? "bg-emerald-100 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white"
-            : "bg-rose-100 text-rose-700 group-hover:bg-rose-600 group-hover:text-white";
+            : isNoRes
+              ? "bg-amber-100 text-amber-700 group-hover:bg-amber-500 group-hover:text-white"
+              : "bg-rose-100 text-rose-700 group-hover:bg-rose-600 group-hover:text-white";
+          const statusTextClass = isCovered
+            ? "text-emerald-600 font-semibold"
+            : isNoRes
+              ? "text-amber-600 font-semibold"
+              : "text-rose-500 font-semibold";
           const quadClass = quadColors[street.quadrant] || "bg-slate-100 text-slate-700";
           const safeName = street.name.replace(/'/g, "\\'");
 
@@ -1891,14 +1993,14 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
             >
               <div class="flex items-center gap-2.5 min-w-0">
                 <span class="w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shrink-0 transition ${badgeIconClass}">
-                  ${isCovered ? idx + 1 : "•"}
+                  ${isCovered ? idx + 1 : isNoRes ? "⊘" : "•"}
                 </span>
                 <div class="min-w-0">
                   <div class="text-xs font-bold text-slate-800 truncate">
                     ${street.name}
                   </div>
                   <div class="text-[10px] text-slate-400 truncate">
-                    ${street.district} · <span class="${isCovered ? "text-emerald-600 font-semibold" : "text-rose-500 font-semibold"}">${street.status}</span>${missingTag}
+                    ${street.district} · <span class="${statusTextClass}">${street.status}</span>${missingTag}
                   </div>
                 </div>
               </div>
@@ -1945,8 +2047,8 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       }
 
       setTimeout(() => {
-        if (entry.street.status === "Covered" && !ticksVisible) {
-          const popupContent = entry.marker.getPopup()?.getContent();
+        if (!entry.marker || (entry.street.status === "Covered" && !ticksVisible)) {
+          const popupContent = entry.popupHtml || (entry.marker && entry.marker.getPopup()?.getContent());
           if (popupContent) L.popup().setLatLng(entry.midpoint).setContent(popupContent).openOn(map);
         } else {
           entry.marker.openPopup();
