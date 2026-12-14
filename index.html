@@ -749,112 +749,6 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       address: "Mittelstraße 109, 32657 Lemgo"
     };
 
-    // Fallback Lemgo coordinates for streets so markers & fallback segments stay accurate
-    // even when Overpass is rate-limited or a street has no OSM highway way
-    const FALLBACK_COORDS = {
-      "slaverstrasse": [52.02945, 8.89940],
-      "diebesgasse": [52.02895, 8.90015],
-      "primkerstrasse": [52.02985, 8.90085],
-      "bruderstrasse": [52.02915, 8.90125],
-      "lederstrasse": [52.02860, 8.90145],
-      "haferstrasse": [52.02885, 8.90205],
-      "rampendal": [52.02765, 8.90135],
-      "klingenberg": [52.02840, 8.89890],
-      "leggestrasse": [52.02815, 8.89975],
-      "slavertorwall": [52.02975, 8.89815],
-      "herforderstrasse": [52.03150, 8.88950],
-      "bielefelderstrasse": [52.02950, 8.88420],
-      "bismarckstrasse": [52.03080, 8.89350],
-      "richardwagnerstrasse": [52.03320, 8.89180],
-      "hyazinthenstrasse": [52.03385, 8.88520],
-      "fliederweg": [52.03455, 8.88410],
-      "nelkenweg": [52.03410, 8.88285],
-      "primelweg": [52.03345, 8.88360],
-      "twelenkaempe": [52.03520, 8.88680],
-      "kornblumenweg": [52.03295, 8.88490],
-      "tulpenweg": [52.03315, 8.88635],
-      "narzissenweg": [52.03255, 8.88715],
-      "asternweg": [52.03215, 8.88575],
-      "karlmeierstrasse": [52.03490, 8.89120],
-      "jordanweg": [52.03565, 8.89240],
-      "krossmannstrasse": [52.03435, 8.89295],
-      "zeissstrasse": [52.03375, 8.89045],
-      "wilhelmtegelerstrasse": [52.03610, 8.89015],
-      "henckelstrasse": [52.03310, 8.89210],
-      "menkestrasse": [52.03245, 8.89345],
-      "bandelstrasse": [52.03190, 8.89460],
-      "kluskampstrasse": [52.03580, 8.89750],
-      "breitestrasse": [52.02885, 8.90365],
-      "mittelstrasse": [52.02798, 8.90410],
-      "marktplatz": [52.02835, 8.90315],
-      "rosenstrasse": [52.02775, 8.90615],
-      "echternstrasse": [52.02935, 8.90485],
-      "pastorenstrasse": [52.02865, 8.90565],
-      "leopoldstrasse": [52.03160, 8.90420],
-      "entruperweg": [52.03480, 8.90750],
-      "rintelnerstrasse": [52.02920, 8.91450],
-      "ostertorwall": [52.02890, 8.90820],
-      "biesterbergweg": [52.04120, 8.90550],
-      "spiegelberg": [52.03780, 8.91280],
-      "amwaldrand": [52.03940, 8.91540],
-      "berglust": [52.03860, 8.91120],
-      "floerkenkamp": [52.03715, 8.91445],
-      "amkolk": [52.03650, 8.91185],
-      "hennakhankestrasse": [52.03890, 8.91360],
-      "korlbiegemannstrasse": [52.03815, 8.91490],
-      "kleinerspiegelberg": [52.03725, 8.91065],
-      "hintermbusch": [52.03610, 8.91340],
-      "dohmstrasse": [52.03555, 8.91130],
-      "raabeweg": [52.03510, 8.91255],
-      "buschweg": [52.03585, 8.91470],
-      "herderweg": [52.03465, 8.91175],
-      "eichendorffstrasse": [52.03435, 8.91325],
-      "kramerstrasse": [52.02710, 8.90205],
-      "heutorstrasse": [52.02695, 8.89895],
-      "paulinenstrasse": [52.02565, 8.89945],
-      "orpingstrasse": [52.02525, 8.90065],
-      "hinterdemkloster": [52.02685, 8.90085],
-      "regenstorstrasse": [52.02420, 8.90120],
-      "lindenwall": [52.02510, 8.89750],
-      "engelbertkaempferstrasse": [52.02350, 8.89520],
-      "lessingweg": [52.02475, 8.89380],
-      "dewitzstrasse": [52.02585, 8.89240],
-      "molindergrasweg": [52.02210, 8.88780],
-      "finkenweg": [52.02045, 8.88725],
-      "meisenweg": [52.02115, 8.88815],
-      "amselweg": [52.02135, 8.88965],
-      "trophagenerweg": [52.02145, 8.88565],
-      "buttegasse": [52.02120, 8.88635],
-      "laubkerweg": [52.02050, 8.89300],
-      "alberteinsteinstrasse": [52.01880, 8.89550],
-      "papenstrasse": [52.02732, 8.90355],
-      "buttergasse": [52.02755, 8.90275],
-      "heustrasse": [52.02712, 8.90445],
-      "freierhof": [52.02685, 8.90655],
-      "hinterdemheiligengeist": [52.02735, 8.90685],
-      "neuestr": [52.02645, 8.90735],
-      "schuhstrasse": [52.02610, 8.90460],
-      "stiftstrasse": [52.02555, 8.90790],
-      "beguinenstrasse": [52.02745, 8.90525],
-      "veilchental": [52.02695, 8.90585],
-      "walterstrasse": [52.02655, 8.90495],
-      "helle": [52.02635, 8.90395],
-      "muehlenstrasse": [52.02615, 8.90295],
-      "reinertstrasse": [52.02675, 8.90315],
-      "niedernstrasse": [52.02680, 8.90825],
-      "steinweg": [52.02650, 8.90980],
-      "kohlstrasse": [52.02535, 8.90415],
-      "huettenstrasse": [52.02510, 8.90565],
-      "rembken": [52.02465, 8.90680],
-      "rotdornwall": [52.02695, 8.90945],
-      "detmolderstrasse": [52.02180, 8.90350],
-      "campusallee": [52.01720, 8.90580],
-      "luettfeld": [52.01550, 8.90920],
-      "liebigstrasse": [52.02350, 8.89120],
-      "schlossstrasse": [52.01280, 8.91850],
-      "krummestr": [52.01420, 8.91540]
-    };
-
     // =========================================================================
     // 2. FLEXIBLE CSV PARSER (TRACKER FORMAT + 2- OR 3-COLUMN CSVs)
     // =========================================================================
@@ -1522,14 +1416,8 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     }
 
     // =========================================================================
-    // 8. OVERPASS API GEOMETRY FETCH + SAFE LEMGO FALLBACK COORDINATES
+    // 8. OVERPASS API GEOMETRY FETCH (REAL OSM ROADS ONLY — NO FAKE FALLBACKS)
     // =========================================================================
-    function createFallbackSegment(streetName) {
-      const norm = normalizeStreetName(streetName);
-      const pt = FALLBACK_COORDS[norm] || [MIDPOINT.lat, MIDPOINT.lng];
-      return [[pt[0], pt[1] - 0.00022], [pt[0], pt[1] + 0.00022]];
-    }
-
     function attachOsmGeometriesToStreets() {
       let osmMatchedCount = 0;
 
@@ -1560,8 +1448,8 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           street.matchedSource = "OSM Overpass";
           if (street.status === "Covered") osmMatchedCount++;
         } else {
-          street.ways = [createFallbackSegment(street.name)];
-          street.matchedSource = "Fallback Coords";
+          street.ways = [];
+          street.matchedSource = "Not on OSM";
         }
       });
 
@@ -1722,8 +1610,8 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         bannerText.textContent = "Real OSM Road Geometries Active";
         saveOsmCache(hubCoords);
       } else {
-        apiSourceLabel.textContent = "Fallback Active";
-        bannerText.textContent = "Using Lemgo Fallback Coords (Overpass busy)";
+        apiSourceLabel.textContent = "Overpass Unavailable";
+        bannerText.textContent = "Could not load OSM roads (click ↻ Snap Roads to retry)";
       }
 
       pulseDot.className = "w-2 h-2 rounded-full bg-emerald-400";
@@ -1839,9 +1727,8 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       let hasAnyUncoveredVisible = false;
 
       filtered.forEach((street) => {
-        const ways = street.ways && street.ways.length > 0
-          ? street.ways
-          : [createFallbackSegment(street.name)];
+        if (!street.ways || street.ways.length === 0) return;
+        const ways = street.ways;
 
         const isCovered = street.status === "Covered";
         const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(street.name + ", 32657 Lemgo")}`;
@@ -1991,6 +1878,11 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           const quadClass = quadColors[street.quadrant] || "bg-slate-100 text-slate-700";
           const safeName = street.name.replace(/'/g, "\\'");
 
+          const hasOsmRoad = street.ways && street.ways.length > 0;
+          const missingTag = osmDataLoaded && !hasOsmRoad
+            ? ` · <span class="text-slate-400 italic">No OSM road</span>`
+            : "";
+
           return `
             <button
               type="button"
@@ -2006,7 +1898,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
                     ${street.name}
                   </div>
                   <div class="text-[10px] text-slate-400 truncate">
-                    ${street.district} · <span class="${isCovered ? "text-emerald-600 font-semibold" : "text-rose-500 font-semibold"}">${street.status}</span>
+                    ${street.district} · <span class="${isCovered ? "text-emerald-600 font-semibold" : "text-rose-500 font-semibold"}">${street.status}</span>${missingTag}
                   </div>
                 </div>
               </div>
@@ -2021,7 +1913,10 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
     function focusStreet(streetName) {
       const entry = renderedStreetMap.get(streetName);
-      if (!entry) return;
+      if (!entry) {
+        showDiffToast(`No OSM road found for "${streetName}"`);
+        return;
+      }
 
       if (window.innerWidth < 768) {
         setSidebarState(false);
