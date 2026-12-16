@@ -226,9 +226,9 @@
     </button>
 
     <button id="toggleTicksBtn" type="button" onclick="toggleTicks()"
-      class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-600 text-white shadow-lg border border-emerald-500 hover:bg-emerald-500 transition"
+      class="pointer-events-auto px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white/95 text-slate-700 shadow-lg border border-slate-200 hover:bg-slate-100 transition"
       title="Show/Hide green checkmark pins on covered streets">
-      ✓ Ticks: ON
+      ✓ Ticks: OFF
     </button>
 
     <button id="toggleAxesBtn" type="button" onclick="toggleAxes()"
@@ -423,7 +423,7 @@
           <option value="BOTH">Covered + Not Covered</option>
           <option value="UNCOVERED">Not Covered Only</option>
           <option value="NO_RESIDENCE">No Residence Only</option>
-          <option value="ALL">All Streets</option>
+          <option value="ALL" selected>All Streets</option>
         </select>
       </div>
 
@@ -1035,9 +1035,9 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     let noResidenceRoadsLayerGroup;
 
     let axesVisible = true;
-    let ticksVisible = true;
+    let ticksVisible = false;
     let activeQuadrant = "ALL";
-    let statusMode = "COVERED"; // "COVERED", "BOTH", "UNCOVERED"
+    let statusMode = "ALL"; // "COVERED", "BOTH", "UNCOVERED", "NO_RESIDENCE", "ALL"
     let searchQuery = "";
     let sidebarOpen = true;
     let syncDrawerOpen = true;
@@ -1065,7 +1065,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
       axesLayerGroup = L.layerGroup().addTo(map);
       coveredRoadsLayerGroup = L.layerGroup().addTo(map);
-      coveredTicksLayerGroup = L.layerGroup().addTo(map);
+      coveredTicksLayerGroup = L.layerGroup();
       uncoveredRoadsLayerGroup = L.layerGroup();
       noResidenceRoadsLayerGroup = L.layerGroup();
 
@@ -2132,8 +2132,8 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
     function resetFilters() {
       clearSearch();
-      statusMode = "COVERED";
-      document.getElementById("statusFilterSelect").value = "COVERED";
+      statusMode = "ALL";
+      document.getElementById("statusFilterSelect").value = "ALL";
       activeQuadrant = "ALL";
       setQuadrantFilter("ALL");
     }
