@@ -5,7 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Weihnachtsmarkt Lemgo – Exact OSM Street Coverage Map</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2322c55e'/%3E%3Cstop offset='100%25' stop-color='%2315803d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 10c-9.9 0-18 8.1-18 18 0 13.5 18 28 18 28s18-14.5 18-28c0-9.9-8.1-18-18-18z' fill='%23ffffff'/%3E%3Cpath d='M25 28l5 5 10-10' fill='none' stroke='%2315803d' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2322c55e'/%3E%3Cstop offset='100%25' stop-color='%2315803d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M32 10c-9.9 0-18 8.1-18 18 0 13.5 18 28 18 28s18-14.5 18-28c0-9.9-8.1-18-18-18z' fill='%23ffffff'/%3E%3Cpath d='M25 28l5 5 10-10' fill='none' stroke='%2315803d' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -81,17 +82,17 @@
 
     /* Café San Remo Hub Marker */
     .san-remo-pin {
-      width: 30px;
-      height: 30px;
+      width: 18px;
+      height: 18px;
       border-radius: 9999px;
       background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-      border: 2.5px solid #ffffff;
-      box-shadow: 0 4px 14px rgba(217, 119, 6, 0.55), 0 0 0 4px rgba(245, 158, 11, 0.25);
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.45), 0 0 0 1.5px rgba(245, 158, 11, 0.25);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #ffffff;
-      font-size: 14px;
+      font-size: 9px;
       font-weight: 800;
     }
 
@@ -198,6 +199,7 @@
     }
 
     @media print {
+
       #mapToolbar,
       #sidebarPanel,
       #mobileToggleBtn,
@@ -305,7 +307,7 @@
             <div id="kpiUncovered" class="text-base font-extrabold text-rose-300">125</div>
           </div>
           <div title="Excluded from Total, Remaining &amp; Coverage %">
-            <div class="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">No Res</div>
+            <div class="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">Low Res</div>
             <div id="kpiNoRes" class="text-base font-extrabold text-amber-300">0</div>
           </div>
         </div>
@@ -362,7 +364,7 @@
       </div>
     </div>
 
-    <!-- Quadrant Filter Cards + Quick Zone Zooms + Status Toggle -->
+    <!-- Quadrant Filter Cards + Status Toggle -->
     <div class="px-3.5 pt-2.5 pb-2 bg-slate-50 border-b border-slate-200/80 shrink-0">
       <!-- Dynamic Quadrant Breakdown Cards -->
       <div class="grid grid-cols-2 gap-1.5">
@@ -422,38 +424,9 @@
           <option value="COVERED">Covered Only</option>
           <option value="BOTH">Covered + Not Covered</option>
           <option value="UNCOVERED">Not Covered Only</option>
-          <option value="NO_RESIDENCE">No Residence Only</option>
+          <option value="NO_RESIDENCE">Low Residence Only</option>
           <option value="ALL" selected>All Streets</option>
         </select>
-      </div>
-
-      <!-- Quick Zone Zoom Presets -->
-      <div class="mt-2">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-          Quick Zone Zooms
-        </div>
-        <div class="flex flex-wrap gap-1">
-          <button type="button" onclick="zoomPreset('full')"
-            class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[10px] font-semibold transition">
-            🗺️ Full Lemgo
-          </button>
-          <button type="button" onclick="zoomPreset('altstadt')"
-            class="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-semibold transition">
-            ☕ Altstadt / San Remo
-          </button>
-          <button type="button" onclick="zoomPreset('west')"
-            class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
-            🌸 Lemgo-West
-          </button>
-          <button type="button" onclick="zoomPreset('spiegelberg')"
-            class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
-            🌲 Spiegelberg
-          </button>
-          <button type="button" onclick="zoomPreset('laubke')"
-            class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-semibold transition">
-            🏘️ Laubke Loop
-          </button>
-        </div>
       </div>
 
       <!-- Street Search Bar -->
@@ -485,22 +458,22 @@
 
   <!-- Floating Bottom-Right Legend -->
   <div id="mapLegend"
-    class="hidden sm:flex fixed bottom-4 right-4 z-[999] bg-slate-900/92 backdrop-blur-md text-white px-3.5 py-2 rounded-xl shadow-xl border border-slate-700/80 items-center gap-3.5 text-[11px] font-medium">
+    class="hidden sm:flex fixed bottom-6 right-4 z-[999] bg-white text-slate-900 px-3.5 py-2 rounded-xl shadow-xl border border-slate-300 items-center gap-3.5 text-[11px] font-semibold">
     <div class="flex items-center gap-1.5">
-      <span class="w-4 h-1.5 rounded-full bg-green-500 inline-block"></span>
+      <span class="w-4 h-1.5 rounded-full bg-green-600 inline-block"></span>
       <span>Covered Road + Tick</span>
     </div>
     <div class="flex items-center gap-1.5">
-      <span class="w-4 h-0.5 border-t-2 border-dashed border-rose-400 inline-block"></span>
+      <span class="w-4 h-0.5 border-t-2 border-dashed border-rose-500 inline-block"></span>
       <span>Not Covered Road</span>
     </div>
     <div class="flex items-center gap-1.5">
-      <span class="w-4 h-0.5 border-t-[3px] border-dotted border-amber-400 inline-block"></span>
-      <span>No Residence</span>
+      <span class="w-4 h-0.5 border-t-[3px] border-dotted border-amber-500 inline-block"></span>
+      <span>Low Residence</span>
     </div>
     <div class="flex items-center gap-1.5">
       <span
-        class="w-3.5 h-3.5 rounded-full bg-amber-500 border border-white inline-flex items-center justify-center text-[8px] font-bold">☕</span>
+        class="w-3.5 h-3.5 rounded-full bg-amber-500 border border-slate-300 inline-flex items-center justify-center text-[8px] font-bold text-white">☕</span>
       <span>Café San Remo</span>
     </div>
   </div>
@@ -850,6 +823,10 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         return "Covered";
       }
       if (
+        val === "low residence" ||
+        val === "low residential" ||
+        val === "low res" ||
+        val === "low-residence" ||
         val === "no residence" ||
         val === "no residential" ||
         val === "non-residential" ||
@@ -860,7 +837,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         val === "commercial" ||
         val === "industrial"
       ) {
-        return "No Residence";
+        return "Low Residence";
       }
       return "Not Covered";
     }
@@ -956,7 +933,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         const status = normalizeStatus(statusRaw);
         if (seenByNorm.has(normKey)) {
           const existing = seenByNorm.get(normKey);
-          if (existing.status !== "Covered" && (status === "Covered" || (existing.status === "Not Covered" && status === "No Residence"))) {
+          if (existing.status !== "Covered" && (status === "Covered" || (existing.status === "Not Covered" && status === "Low Residence"))) {
             existing.status = status;
           }
           continue;
@@ -1099,10 +1076,10 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
 
       // Load cached Overpass OSM road geometries immediately if available, else fetch from Overpass
       if (loadOsmCache()) {
-        zoomPreset("full");
+        fitFullMapBounds();
       } else {
         fetchRealOsmStreets(false).then(() => {
-          zoomPreset("full");
+          fitFullMapBounds();
         });
       }
 
@@ -1295,7 +1272,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
     // =========================================================================
     function updateKpiDashboard() {
       const coveredList = ALL_STREETS.filter((s) => s.status === "Covered");
-      const noResList = ALL_STREETS.filter((s) => s.status === "No Residence");
+      const noResList = ALL_STREETS.filter((s) => s.status === "Low Residence");
       const covered = coveredList.length;
       const noResidence = noResList.length;
       const deliverableTotal = ALL_STREETS.length - noResidence;
@@ -1320,7 +1297,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       }
 
       ["Q1", "Q2", "Q3", "Q4"].forEach((q) => {
-        const qAll = ALL_STREETS.filter((s) => s.quadrant === q && s.status !== "No Residence").length;
+        const qAll = ALL_STREETS.filter((s) => s.quadrant === q && s.status !== "Low Residence").length;
         const qCov = ALL_STREETS.filter((s) => s.quadrant === q && s.status === "Covered").length;
         const el = document.getElementById(`${q.toLowerCase()}CountText`);
         if (el) {
@@ -1444,9 +1421,9 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       const hubIcon = L.divIcon({
         className: "",
         html: `<div class="san-remo-pin" title="Café San Remo Lemgo">☕</div>`,
-        iconSize: [30, 30],
-        iconAnchor: [15, 15],
-        popupAnchor: [0, -14]
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+        popupAnchor: [0, -10]
       });
 
       sanRemoMarker = L.marker([SAN_REMO_HUB.lat, SAN_REMO_HUB.lng], { icon: hubIcon, zIndexOffset: 950 })
@@ -1675,7 +1652,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       renderSidebarList();
 
       if (refitAfter) {
-        zoomPreset("full");
+        fitFullMapBounds();
       }
 
       isOverpassInFlight = false;
@@ -1760,7 +1737,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           (statusMode === "BOTH" && (street.status === "Covered" || street.status === "Not Covered")) ||
           (statusMode === "COVERED" && street.status === "Covered") ||
           (statusMode === "UNCOVERED" && street.status === "Not Covered") ||
-          (statusMode === "NO_RESIDENCE" && street.status === "No Residence");
+          (statusMode === "NO_RESIDENCE" && street.status === "Low Residence");
 
         const matchesQuery =
           !q ||
@@ -1790,12 +1767,12 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
         const ways = street.ways;
 
         const isCovered = street.status === "Covered";
-        const isNoRes = street.status === "No Residence";
+        const isNoRes = street.status === "Low Residence";
         const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(street.name + ", 32657 Lemgo")}`;
         const statusBadge = isCovered
           ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ COVERED</span>`
           : isNoRes
-            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⊘ NO RESIDENCE</span>`
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⊘ LOW RESIDENCE</span>`
             : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">● NOT COVERED</span>`;
 
         const popupHtml = `
@@ -1885,7 +1862,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
           : isNoRes
             ? L.divIcon({
               className: "exact-tick-wrapper",
-              html: `<div class="no-residence-dot" title="${street.name} (${street.quadrant} · No Residence)"></div>`,
+              html: `<div class="no-residence-dot" title="${street.name} (${street.quadrant} · Low Residence)"></div>`,
               iconSize: [18, 18],
               iconAnchor: [9, 9],
               popupAnchor: [0, -10]
@@ -1966,7 +1943,7 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       container.innerHTML = filtered
         .map((street, idx) => {
           const isCovered = street.status === "Covered";
-          const isNoRes = street.status === "No Residence";
+          const isNoRes = street.status === "Low Residence";
           const badgeIconClass = isCovered
             ? "bg-emerald-100 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white"
             : isNoRes
@@ -2086,31 +2063,17 @@ Brake / Schlosspark,Donoperteichweg,Not Covered`;
       }
     }
 
-    function zoomPreset(zone) {
-      if (window.innerWidth < 768) {
-        setSidebarState(false);
-      }
-
-      if (zone === "full") {
-        const bounds = L.latLngBounds([]);
-        renderedStreetMap.forEach((entry, name) => {
-          const st = entry.street;
-          if (statusMode === "BOTH" && st.status !== "Covered") return;
-          if (entry.bounds && entry.bounds.isValid()) bounds.extend(entry.bounds);
-        });
-        if (bounds.isValid()) {
-          map.fitBounds(bounds.pad(0.12));
-        } else {
-          map.flyTo([MIDPOINT.lat, MIDPOINT.lng], 14);
-        }
-      } else if (zone === "altstadt") {
-        map.flyTo([SAN_REMO_HUB.lat, SAN_REMO_HUB.lng], 17, { duration: 0.7 });
-      } else if (zone === "west") {
-        map.flyTo([52.0338, 8.8885], 15, { duration: 0.7 });
-      } else if (zone === "spiegelberg") {
-        map.flyTo([52.0368, 8.9128], 16, { duration: 0.7 });
-      } else if (zone === "laubke") {
-        map.flyTo([52.0212, 8.8878], 16, { duration: 0.7 });
+    function fitFullMapBounds() {
+      const bounds = L.latLngBounds([]);
+      renderedStreetMap.forEach((entry) => {
+        const st = entry.street;
+        if (statusMode === "BOTH" && st.status !== "Covered") return;
+        if (entry.bounds && entry.bounds.isValid()) bounds.extend(entry.bounds);
+      });
+      if (bounds.isValid()) {
+        map.fitBounds(bounds.pad(0.12));
+      } else {
+        map.flyTo([MIDPOINT.lat, MIDPOINT.lng], 14);
       }
     }
 
